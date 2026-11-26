@@ -1,17 +1,31 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import bcrypt from "bcryptjs";
-import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
-const schema=z.object({email:z.string().email().max(180),displayName:z.string().min(2).max(100),password:z.string().min(12).max(200),role:z.enum(["ADMIN","EDITOR","VIEWER"])});
-export async function createUser(formData:FormData){
- const actor=await requireAdmin();
- const parsed=schema.safeParse({email:String(formData.get("email")||"").trim().toLowerCase(),displayName:String(formData.get("displayName")||"").trim(),password:String(formData.get("password")||""),role:String(formData.get("role")||"VIEWER")});
- if(!parsed.success)throw new Error("Thông tin tài khoản không hợp lệ. Mật khẩu tối thiểu 12 ký tự.");
- const {password,...data}=parsed.data;
- const passwordHash=await bcrypt.hash(password,12);
- const user=await prisma.user.create({data:{...data,passwordHash}});
- await prisma.auditLog.create({data:{userId:actor.id,action:"CREATE_USER",entity:"User",entityId:user.id}});
- revalidatePath("/dashboard/settings");
+import { requireEditor } from "@/lib/auth";
+import { modules, type ModuleKey } from "@/lib/modules";
+const allowed = Object.keys(modules) as ModuleKey[];
+function parse(field:any, raw:FormDataEntryValue|null){
+ const v=String(raw??"").trim(); if(!v)return null;
+ if(field.type==="number"){const n=Number(v);if(!Number.isFinite(n))throw new Error("Giá trị số không hợp lệ");return n}
+ if(field.type==="date"){const d=new Date(v);if(Number.isNaN(d.getTime()))throw new Error("Ngày không hợp lệ");return d}
+ return v;
+}
+export async function saveRecord(key:string,formData:FormData){
+ const user=await requireEditor();if(!allowed.includes(key as ModuleKey))throw new Error("Phân hệ không hợp lệ");
+ const cfg=modules[key as ModuleKey];const data:any={};
+ for(const f of cfg.fields){const value=parse(f,formData.get(f.key));if(f.required&&!value)throw new Error(`Vui lòng nhập ${f.label}`);data[f.key]=value}
+ const id=String(formData.get("id")||"");
+ const model=(prisma as any)[cfg.model];
+ let record;
+ if(id){record=await model.update({where:{id},data})}
+ else {record=await model.create({data})}
+ await prisma.auditLog.create({data:{userId:user.id,action:id?"UPDATE":"CREATE",entity:cfg.model,entityId:record.id}});
+ revalidatePath(`/dashboard/${key}`);revalidatePath("/dashboard");
+}
+export async function deleteRecord(key:string,formData:FormData){
+ const user=await requireEditor();if(!allowed.includes(key as ModuleKey))throw new Error("Phân hệ không hợp lệ");
+ const cfg=modules[key as ModuleKey];const id=String(formData.get("id")||"");if(!id)throw new Error("Thiếu mã hồ sơ");
+ await (prisma as any)[cfg.model].delete({where:{id}});
+ await prisma.auditLog.create({data:{userId:user.id,action:"DELETE",entity:cfg.model,entityId:id}});
+ revalidatePath(`/dashboard/${key}`);revalidatePath("/dashboard");
 }
