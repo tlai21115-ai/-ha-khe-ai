@@ -1,0 +1,1 @@
+Gói triển khai tĩnh cho Netlify. Tệp trang chính là index.html ở thư mục gốc. Giải nén trước khi tải thư mục lên Netlify Drop.

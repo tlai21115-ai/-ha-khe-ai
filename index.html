@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123b32"><title>HÀ KHÊ AI</title>
+<style>
+:root{--bg:#050811;--panel:rgba(13,20,38,.88);--ink:#f4f7ff;--muted:#9aa8c5;--line:rgba(120,170,255,.18);--accent:#39cfff;--accent2:#3478ff;--nav:rgba(5,9,20,.94);--glow:0 0 28px rgba(40,180,255,.13)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(ellipse at 18% 12%,rgba(0,170,255,.18),transparent 35%),radial-gradient(ellipse at 85% 35%,rgba(39,77,190,.2),transparent 38%),linear-gradient(145deg,#03050c,#080e20 55%,#03050b)}
+button,input,select,textarea{font:inherit}button{cursor:pointer}
+.layout{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+.side{background:rgba(3,7,17,.9);border-right:1px solid var(--line);color:white;padding:20px 14px;backdrop-filter:blur(18px)}
+.logo{font-size:22px;font-weight:800;letter-spacing:2px;padding:8px 10px 22px;border-bottom:1px solid var(--line);text-shadow:0 0 18px #39cfff88}
+.logo small{display:block;font-size:10px;color:#8ddfff;font-weight:500;letter-spacing:1.5px}
+.nav{margin-top:18px}.nav button{display:block;width:100%;text-align:left;border:1px solid transparent;background:transparent;color:#cbd7f0;padding:12px;border-radius:12px;margin:4px 0;transition:.2s}
+.nav button.active,.nav button:hover{background:linear-gradient(100deg,rgba(39,191,255,.2),rgba(50,102,255,.12));border-color:#39cfff55;color:white;box-shadow:inset 0 0 20px #31baff12}
+.main{min-width:0;position:relative;isolation:isolate}.main:before{content:"";position:fixed;inset:0 0 0 248px;z-index:-1;opacity:.25;pointer-events:none;background-position:center;background-size:cover;transition:background .3s}
+body[data-page="military"] .main:before{background-image:linear-gradient(#03081788,#030817bb),url("https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1600&q=80")}
+body[data-page="households"] .main:before{background-image:linear-gradient(#03081788,#030817bb),url("https://images.unsplash.com/photo-1516156008625-3a9d6067fab5?auto=format&fit=crop&w=1600&q=80")}
+body[data-page="youth"] .main:before{background-image:linear-gradient(#03081788,#030817bb),url("https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1600&q=80")}
+body[data-page="land"] .main:before{background-image:linear-gradient(#03081788,#030817bb),url("https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1600&q=80")}
+body[data-page="social"] .main:before{background-image:linear-gradient(#03081788,#030817bb),url("https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1600&q=80")}
+body[data-page="ai"] .main:before{background-image:linear-gradient(#03081788,#030817bb),url("https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=1600&q=80")}
+body[data-page="documents"] .main:before{background-image:linear-gradient(#03081788,#030817bb),url("https://images.unsplash.com/photo-1455390582262-044c?auto=format&fit=crop&w=1600&q=80")}
+body[data-page="home"] .main:before{background-image:radial-gradient(circle at 50% 25%,#0b73b355,transparent 45%)}
+.top{height:64px;background:rgba(4,9,20,.78);border-bottom:1px solid var(--line);padding:18px 26px;font-weight:700;position:sticky;top:0;backdrop-filter:blur(18px);z-index:2}
+.content{padding:25px;max-width:1400px;margin:auto}.head{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:18px}.head h1{font-size:26px;margin:0}.muted{color:var(--muted)}
+.btn{border:1px solid #54d9ff66;border-radius:11px;padding:10px 14px;background:linear-gradient(110deg,#25c9ee,#2868ed);color:white;font-weight:700;box-shadow:0 5px 22px #168ee733}
+.btn.alt{background:rgba(34,57,91,.65);color:#bfeeff;border-color:var(--line);box-shadow:none}.btn.red{background:#4b1d2d;color:#ffb8c7;border-color:#9a3b58}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}.card,.stat{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px;backdrop-filter:blur(16px);box-shadow:var(--glow)}
+.stat small{color:var(--muted)}.stat strong{display:block;font-size:29px;margin-top:5px;color:#8be7ff;text-shadow:0 0 16px #39cfff55}
+.modules{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.module{border:1px solid var(--line);background:linear-gradient(145deg,rgba(15,35,67,.9),rgba(8,15,31,.9));border-radius:16px;padding:17px;text-align:left;color:var(--ink);min-height:120px;box-shadow:var(--glow);transition:.2s}.module:hover{transform:translateY(-2px);border-color:#39cfff88}
+.module b{display:block;margin:7px 0}.module small{color:var(--muted)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.search{flex:1;min-width:200px;border:1px solid var(--line);border-radius:10px;padding:10px;background:#071124;color:white}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:13px;background:rgba(6,13,27,.9)}table{width:100%;border-collapse:collapse;min-width:650px}th,td{padding:11px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}th{background:#0b1930;color:#9de7ff}
+.notice{background:rgba(47,37,15,.72);border:1px solid #9b7b3b66;border-radius:12px;padding:12px;color:#f2d89a;margin:14px 0;font-size:13px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:11px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}.field input,.field select,.field textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;background:#081326;color:white}.field.full{grid-column:1/-1}.field textarea{min-height:90px}
+.modal{display:none;position:fixed;inset:0;background:#000b;z-index:5;align-items:center;justify-content:center;padding:15px}.modal.show{display:flex}.modalbox{background:#0b1529;border:1px solid var(--line);border-radius:17px;padding:20px;width:min(650px,100%);max-height:90vh;overflow:auto}.modalhead{display:flex;justify-content:space-between;align-items:center}.modalhead h2{margin:0 0 15px}
+.ai{background:rgba(22,28,59,.9);border:1px solid #5c75df66;border-radius:16px;padding:17px}.ai textarea{width:100%;min-height:110px;border:1px solid var(--line);background:#081326;color:white;border-radius:9px;padding:12px}
+.hidden{display:none}.foot{text-align:center;color:#7083a7;font-size:11px;padding:22px}
+.settings-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}.settings-row label{min-width:120px;color:var(--muted)}.settings-row select{padding:9px;border-radius:9px;background:#081326;color:white;border:1px solid var(--line)}
+body.light{--bg:#eef4fa;--panel:rgba(255,255,255,.92);--ink:#15243b;--muted:#64748b;--line:rgba(38,100,160,.2);--nav:#eaf2fb}
+body.light:before{background:linear-gradient(145deg,#eaf4ff,#dceaff)}body.light .side{background:rgba(9,32,58,.96)}body.light .top{background:#ffffffd9;color:#15243b}body.light .module{background:#ffffffdf;color:#15243b}body.light .tablewrap{background:white}body.light th{background:#eaf3fc;color:#245477}body.light .field input,body.light .field select,body.light .field textarea,body.light .search,body.light .settings-row select{background:white;color:#15243b}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.side{padding:11px 12px 8px;border-right:0;border-bottom:1px solid var(--line)}.logo{padding:3px 8px 9px;font-size:19px}.nav{display:flex;overflow:auto;gap:5px;margin-top:8px;padding-bottom:3px}.nav button{white-space:nowrap;width:auto;min-width:max-content;padding:9px 11px;font-size:12px}.main:before{inset:0}.content{padding:17px}.cards{grid-template-columns:repeat(2,1fr)}.modules{grid-template-columns:repeat(2,1fr)}.top{height:48px;padding:12px 17px}}
+@media(max-width:520px){.side{position:sticky;top:0;z-index:4}.nav{display:none}.layout{padding-bottom:70px}.modules{grid-template-columns:1fr 1fr}.fields{grid-template-columns:1fr}.field.full{grid-column:auto}.head{align-items:flex-start;flex-direction:column}.head h1{font-size:22px}.mobile-nav{display:flex!important}.mobile-nav button{font-size:10px;padding:7px 3px;flex:1;min-width:0}.mobile-nav button span{display:block;font-size:18px}.mobile-nav button.active{color:#75e5ff}}
+.mobile-nav{display:none;position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(3,8,19,.96);border-top:1px solid var(--line);padding:7px 5px calc(7px + env(safe-area-inset-bottom));backdrop-filter:blur(18px);gap:2px}
+</style></head><body data-page="home">
+<div class="layout"><aside class="side"><div class="logo">HÀ KHÊ AI<small>QUẢN LÝ TỔNG HỢP THÔN HÀ KHÊ</small></div><nav class="nav" id="nav">
+<button class="active" data-page="home">⌂ Tổng quan</button><button data-page="military">🛡 Quân sự</button><button data-page="households">⌂ Hộ gia đình</button><button data-page="youth">✦ Đoàn thanh niên</button><button data-page="land">▦ Dữ liệu đất đai</button><button data-page="social">◎ Nhóm mạng xã hội</button><button data-page="ai">✧ Trợ lý AI</button><button data-page="documents">▤ Văn bản – báo cáo</button><button data-page="settings">⚙ Sao lưu & cài đặt</button></nav><p class="muted" style="color:#b9d2c6;font-size:11px;margin:25px 8px">Bản thử nghiệm cá nhân · Dữ liệu lưu trên thiết bị</p></aside>
+<main class="main"><div class="top" id="crumb">Tổng quan</div><div class="content" id="content"></div><div class="foot">HÀ KHÊ AI · Prototype 1.0 · Không thay thế hệ thống hoặc hồ sơ chính thức</div></main></div>
+<nav class="mobile-nav" id="mobileNav">
+<button class="active" data-page="home"><span>⌂</span>Home</button>
+<button data-page="military"><span>🛡</span>Quân sự</button>
+<button data-page="households"><span>🏘</span>Hộ dân</button>
+<button data-page="youth"><span>✦</span>Đoàn</button>
+<button data-page="ai"><span>✧</span>AI</button>
+<button data-page="settings"><span>⚙</span>Cài đặt</button>
+</nav>
+<div class="modal" id="modal"><div class="modalbox"><div class="modalhead"><h2 id="modalTitle">Thêm dữ liệu</h2><button class="btn alt" onclick="closeModal()">Đóng ✕</button></div><form id="form"><div class="fields" id="fields"></div><div class="toolbar" style="justify-content:flex-end"><button type="button" class="btn alt" onclick="closeModal()">Hủy</button><button class="btn">Lưu</button></div></form></div></div><input type="file" id="restore" accept="application/json" class="hidden">
+<script>
+const KEY='HAKHEAI_DATA_V1';
+const M={
+military:{title:'Quân sự',icon:'🛡',desc:'Tuyển quân và dân quân tự vệ.',fields:[['Mã hồ sơ','text'],['Họ và tên','text'],['Năm sinh','number'],['Nội dung','select','Tuyển quân|Dân quân tự vệ'],['Trạng thái','select','Đang quản lý|Sơ tuyển|Khám tuyển|Tạm hoãn – chờ xác minh|Đã nhập ngũ|Dân quân nòng cốt|Dân quân cơ động|Khác'],['Ghi chú','textarea']]},
+households:{title:'Hộ gia đình',icon:'⌂',desc:'Danh sách hộ và thông tin quản lý hộ.',fields:[['Mã hộ','text'],['Chủ hộ','text'],['Địa chỉ / khu vực','text'],['Số nhân khẩu','number'],['Thông tin liên hệ','text'],['Ghi chú','textarea']]},
+youth:{title:'Đoàn thanh niên',icon:'✦',desc:'Đoàn viên, thanh niên, hoạt động và kế hoạch.',fields:[['Họ tên / Tên hoạt động','text'],['Năm sinh','number'],['Chi đoàn / Nhóm','text'],['Loại hồ sơ','select','Đoàn viên|Thanh niên|Hoạt động|Kế hoạch'],['Chức vụ / Trạng thái','text'],['Ngày thực hiện','date'],['Ghi chú','textarea']]},
+land:{title:'Dữ liệu số hóa đất đai',icon:'▦',desc:'Quản lý danh mục thửa đất, hồ sơ và tài liệu tham chiếu.',fields:[['Số tờ bản đồ','text'],['Số thửa đất','text'],['Người / hộ liên quan','text'],['Diện tích (m²)','number'],['Loại đất','text'],['Địa chỉ / xứ đồng','text'],['Tài liệu / đường dẫn tham chiếu','text'],['Ghi chú','textarea']]},
+social:{title:'Nhóm mạng xã hội',icon:'◎',desc:'Quản lý nhóm Facebook, Zalo, người phụ trách và kế hoạch nội dung.',fields:[['Tên nhóm / trang','text'],['Nền tảng','select','Facebook|Zalo|Khác'],['Đường dẫn','text'],['Người phụ trách','text'],['Mục đích','text'],['Kế hoạch nội dung','textarea'],['Trạng thái','select','Đang hoạt động|Tạm dừng|Đang xây dựng'],['Ghi chú','textarea']]},
+documents:{title:'Văn bản – báo cáo',icon:'▤',desc:'Danh mục văn bản, báo cáo và công việc.',fields:[['Tên văn bản / công việc','text'],['Lĩnh vực','select','Quân sự|Hộ gia đình|Đoàn thanh niên|Đất đai|Mạng xã hội|Khác'],['Ngày văn bản','date'],['Số / ký hiệu','text'],['Trạng thái','select','Đang soạn|Chờ duyệt|Hoàn thành|Lưu trữ'],['Liên kết tài liệu','text'],['Ghi chú','textarea']]}
+};
+let db={};try{db=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}let page='home',editing=null;
+const get=k=>db[k]||[];const set=(k,v)=>{db[k]=v;localStorage.setItem(KEY,JSON.stringify(db))};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('nav').onclick=e=>{let b=e.target.closest('[data-page]');if(b)go(b.dataset.page)};
+function go(p){page=p;document.body.dataset.page=p;document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));document.getElementById('crumb').textContent=p==='home'?'Tổng quan':p==='ai'?'Trợ lý AI':p==='settings'?'Sao lưu & cài đặt':M[p]?.title||'';render()}
+function render(){let c=document.getElementById('content');
+if(page==='home'){let n=Object.keys(M).reduce((s,k)=>s+get(k).length,0);c.innerHTML=`<div class="head"><div><h1>Xin chào! 👋</h1><div class="muted">Không gian quản lý tổng hợp thôn Hà Khê.</div></div><button class="btn" onclick="go('ai')">✧ Trợ lý AI</button></div><div class="cards"><div class="stat"><small>Tổng bản ghi</small><strong>${n}</strong></div><div class="stat"><small>Quân sự</small><strong>${get('military').length}</strong></div><div class="stat"><small>Hộ gia đình</small><strong>${get('households').length}</strong></div><div class="stat"><small>Đất đai</small><strong>${get('land').length}</strong></div></div><div class="card"><h2>Các phân hệ</h2><div class="modules">${Object.entries(M).map(([k,m])=>`<button class="module" onclick="go('${k}')"><span style="font-size:24px">${m.icon}</span><b>${m.title}</b><small>${m.desc}</small></button>`).join('')}<button class="module" onclick="go('ai')"><span style="font-size:24px">✧</span><b>Trợ lý AI</b><small>Chuẩn bị yêu cầu tra cứu, phân tích, soạn thảo.</small></button></div></div><div class="notice"><b>Lưu ý:</b> Bản thử nghiệm lưu dữ liệu trong trình duyệt trên thiết bị hiện tại. Chưa đồng bộ điện thoại và máy tính. Không nhập dữ liệu công dân thật hoặc thông tin nhạy cảm.</div>`;return}
+if(page==='ai'){c.innerHTML=`<div class="head"><div><h1>✧ Trợ lý HÀ KHÊ AI</h1><div class="muted">Không gian chuẩn bị yêu cầu cho trợ lý AI.</div></div><span class="muted">Chưa kết nối API AI</span></div><div class="ai"><h2>Bạn muốn trợ lý hỗ trợ việc gì?</h2><p class="muted">Nhập yêu cầu để tạo bản nháp. Chức năng này chưa gọi mô hình AI thực tế.</p><textarea id="prompt" placeholder="Ví dụ: Soạn báo cáo công tác Đoàn tháng này..."></textarea><div class="toolbar"><button class="btn" onclick="draft()">Tạo bản nháp yêu cầu</button></div><div id="result"></div></div><div class="card"><h3>Các mô hình dự kiến tích hợp</h3><p>AI pháp luật · AI phân tích dữ liệu · AI soạn thảo · AI đọc Excel/PDF/ảnh. Khi triển khai thật, API key phải được giữ ở máy chủ, không đặt trong trình duyệt.</p></div>`;return}
+if(page==='settings'){c.innerHTML=`<div class="head"><div><h1>⚙ Giao diện & cài đặt</h1><div class="muted">Tùy chỉnh HÀ KHÊ AI theo phong cách công nghệ.</div></div></div>
+<div class="card"><h2>🎨 Cá nhân hóa giao diện</h2>
+<div class="settings-row"><label>Chế độ hiển thị</label><select id="themeChoice" onchange="applyPrefs()"><option value="dark">Tối (mặc định)</option><option value="light">Sáng</option><option value="auto">Theo iPhone</option></select></div>
+<div class="settings-row"><label>Màu nhấn</label><select id="accentChoice" onchange="applyPrefs()"><option value="cyan">Xanh cyan</option><option value="blue">Xanh dương</option><option value="violet">Tím công nghệ</option></select></div>
+<div class="settings-row"><label>Cỡ chữ</label><select id="fontChoice" onchange="applyPrefs()"><option value="normal">Vừa</option><option value="small">Nhỏ</option><option value="large">Lớn</option></select></div>
+<div class="settings-row"><label>Mật độ hiển thị</label><select id="densityChoice" onchange="applyPrefs()"><option value="comfortable">Thoáng</option><option value="compact">Gọn</option></select></div>
+<p class="muted">Ảnh nền từng phân hệ sẽ tự thay đổi khi bạn chuyển mục. Tùy chỉnh được lưu trên trình duyệt iPhone này.</p></div>
+<div class="card"><h2>Sao lưu toàn bộ</h2><button class="btn" onclick="backup()">Tải bản sao lưu JSON</button> <button class="btn alt" onclick="document.getElementById('restore').click()">Khôi phục JSON</button></div><div class="card"><h2>Xuất từng phân hệ</h2>${Object.entries(M).map(([k,m])=>`<button class="btn alt" style="margin:4px" onclick="csv('${k}')">${m.title}</button>`).join('')}</div><div class="notice">Không tự đồng bộ giữa thiết bị. Sao lưu thường xuyên. Không dùng bản thử nghiệm để lưu hồ sơ chính thức, CCCD hoặc hồ sơ sức khỏe.</div><div class="card"><h2>Xóa dữ liệu</h2><button class="btn red" onclick="clearAll()">Xóa toàn bộ dữ liệu trên thiết bị</button></div>`;applyPrefs();return}
+let m=M[page],a=get(page);c.innerHTML=`<div class="head"><div><h1>${m.icon} ${m.title}</h1><div class="muted">${m.desc}</div></div><button class="btn" onclick="openForm('${page}')">＋ Thêm dữ liệu</button></div>${page==='land'?'<div class="notice">Đã chốt phạm vi records: quản lý danh sách thửa đất, hồ sơ và tài liệu tham chiếu. Không có bản đồ GIS trong phiên bản này; dữ liệu không thay thế hồ sơ địa chính chính thức.</div>':''}${page==='social'?'<div class="notice">Chỉ quản lý thông tin nhóm và lịch nội dung. Không đọc tin nhắn riêng tư, không tự động đăng bài.</div>':''}<div class="toolbar"><input class="search" id="q" placeholder="Tìm kiếm..." oninput="filter()"><span class="muted">${a.length} bản ghi</span><button class="btn alt" onclick="csv('${page}')">Xuất CSV</button></div><div class="tablewrap"><table><thead><tr><th>#</th>${m.fields.slice(0,5).map(f=>`<th>${f[0]}</th>`).join('')}<th>Thao tác</th></tr></thead><tbody id="tbody">${table(page,a)}</tbody></table></div>`}
+function table(k,a){let f=M[k].fields;if(!a.length)return `<tr><td class="muted" colspan="${f.slice(0,5).length+2}">Chưa có dữ liệu. Chọn “Thêm dữ liệu” để bắt đầu.</td></tr>`;return a.map((r,i)=>`<tr data-s="${esc(Object.values(r).join(' ').toLowerCase())}"><td>${i+1}</td>${f.slice(0,5).map(x=>`<td>${esc(r[x[0]]||'—')}</td>`).join('')}<td><button class="btn alt" onclick="openForm('${k}',${i})">Sửa</button> <button class="btn red" onclick="del('${k}',${i})">Xóa</button></td></tr>`).join('')}
+function filter(){let q=document.getElementById('q').value.toLowerCase();document.querySelectorAll('#tbody tr[data-s]').forEach(x=>x.hidden=!x.dataset.s.includes(q))}
+function openForm(k,i=null){editing={k,i};let r=i===null?{}:get(k)[i];document.getElementById('modalTitle').textContent=(i===null?'Thêm ':'Sửa ')+M[k].title;document.getElementById('fields').innerHTML=M[k].fields.map(f=>{let v=r[f[0]]||'',inp=f[1]==='select'?`<select name="${esc(f[0])}">${f[2].split('|').map(x=>`<option ${v===x?'selected':''}>${esc(x)}</option>`).join('')}</select>`:f[1]==='textarea'?`<textarea name="${esc(f[0])}">${esc(v)}</textarea>`:`<input type="${f[1]}" name="${esc(f[0])}" value="${esc(v)}">`;return `<div class="field ${f[1]==='textarea'?'full':''}"><label>${esc(f[0])}</label>${inp}</div>`}).join('');document.getElementById('modal').classList.add('show')}
+function closeModal(){document.getElementById('modal').classList.remove('show');editing=null}
+document.getElementById('form').onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));let a=get(editing.k);if(editing.i===null)a.push(d);else a[editing.i]=d;set(editing.k,a);closeModal();render()};
+function del(k,i){if(confirm('Xóa bản ghi này?')){let a=get(k);a.splice(i,1);set(k,a);render()}}
+function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function backup(){download(new Blob([JSON.stringify({app:'HA KHE AI',version:1,created:new Date().toISOString(),data:db},null,2)],{type:'application/json'}),'ha-khe-ai-backup.json')}
+document.getElementById('restore').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let o=JSON.parse(await f.text());if(confirm('Khôi phục sẽ thay thế dữ liệu hiện tại. Tiếp tục?')){db=o.data||o;localStorage.setItem(KEY,JSON.stringify(db));render();alert('Đã khôi phục.')}}catch(x){alert('Tệp không hợp lệ')}e.target.value=''};
+function csv(k){let f=M[k].fields.map(x=>x[0]),a=get(k),s=[f,...a.map(r=>f.map(x=>r[x]||''))].map(row=>row.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');download(new Blob(['\ufeff'+s],{type:'text/csv;charset=utf-8'}),k+'-ha-khe.csv')}
+function clearAll(){if(confirm('Xóa toàn bộ dữ liệu? Hãy sao lưu trước.')){db={};localStorage.setItem(KEY,'{}');render()}}
+function draft(){let p=document.getElementById('prompt').value.trim();document.getElementById('result').innerHTML=p?`<div class="card"><b>Yêu cầu đã soạn</b><p>${esc(p)}</p><small class="muted">Đây chỉ là bản nháp yêu cầu, chưa phải câu trả lời do mô hình AI tạo.</small></div>`:'<p>Hãy nhập yêu cầu.'}
+
+const PREF='HAKHEAI_PREFS_V1';
+function prefs(){try{return JSON.parse(localStorage.getItem(PREF))||{}}catch(e){return {}}}
+function applyPrefs(){
+ const p={theme:document.getElementById('themeChoice')?.value||prefs().theme||'dark',
+ accent:document.getElementById('accentChoice')?.value||prefs().accent||'cyan',
+ font:document.getElementById('fontChoice')?.value||prefs().font||'normal',
+ density:document.getElementById('densityChoice')?.value||prefs().density||'comfortable'};
+ localStorage.setItem(PREF,JSON.stringify(p));
+ const auto=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches;
+ document.body.classList.toggle('light',p.theme==='light'||(p.theme==='auto'&&auto));
+ const colors={cyan:['#39cfff','#3478ff'],blue:['#4c8dff','#315eea'],violet:['#b58cff','#7048e8']};
+ document.documentElement.style.setProperty('--accent',colors[p.accent][0]);
+ document.documentElement.style.setProperty('--accent2',colors[p.accent][1]);
+ document.body.style.fontSize=p.font==='small'?'14px':p.font==='large'?'17px':'15px';
+ document.body.classList.toggle('compact',p.density==='compact');
+ const a=document.getElementById('themeChoice');if(a)a.value=p.theme;
+ const b=document.getElementById('accentChoice');if(b)b.value=p.accent;
+ const d=document.getElementById('fontChoice');if(d)d.value=p.font;
+ const f=document.getElementById('densityChoice');if(f)f.value=p.density;
+}
+const compactStyle=document.createElement('style');compactStyle.textContent='body.compact .card,body.compact .stat{padding:11px}body.compact .module{min-height:95px;padding:12px}body.compact .content{padding-top:16px}';document.head.appendChild(compactStyle);
+const media=window.matchMedia?.('(prefers-color-scheme: light)');media?.addEventListener?.('change',()=>{if(prefs().theme==='auto')applyPrefs()});
+render();applyPrefs();
+</script></body></html>
