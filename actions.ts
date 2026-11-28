@@ -1,7 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireEditor } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { logout, requireEditor } from "@/lib/auth";
 import { modules, type ModuleKey } from "@/lib/modules";
 const allowed = Object.keys(modules) as ModuleKey[];
 function parse(field:any, raw:FormDataEntryValue|null){
@@ -35,3 +36,5 @@ export async function deleteRecord(key:string,formData:FormData){
  });
  revalidatePath(`/dashboard/${key}`);revalidatePath("/dashboard");
 }
+
+export async function signOut(){await logout();redirect("/login")}
