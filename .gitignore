@@ -1,0 +1,15 @@
+node_modules/
+.next/
+.netlify/
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite*
+*.log
+*.xlsx
+*.xls
+*.csv
+*.zip
+backups/
+private-data/
