@@ -1,16 +1,17 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { modules, type ModuleKey } from "@/lib/modules";
 import { currentUser } from "@/lib/auth";
-import { saveRecord,deleteRecord } from "./actions";
+import { saveRecord,deleteRecord } from "@/actions";
 import Link from "next/link";
 const valid=Object.keys(modules) as ModuleKey[];
 function display(v:any){if(v===null||v===undefined||v==="")return "—";if(v instanceof Date)return v.toLocaleDateString("vi-VN");return String(v)}
 export default async function ModulePage({params}:{params:Promise<{module:string}>}){
+ const user=await currentUser(); if(!user)redirect("/login");
  const {module}=await params;
  if(module==="assistant")return <Assistant/>;
  if(!valid.includes(module as ModuleKey))notFound();
- const key=module as ModuleKey;const cfg=modules[key];const user=await currentUser();const canEdit=user&&["ADMIN","EDITOR"].includes(user.role);
+ const key=module as ModuleKey;const cfg=modules[key];const canEdit=user&&["ADMIN","EDITOR"].includes(user.role);
  const rows=await (prisma as any)[cfg.model].findMany({orderBy:{updatedAt:"desc"},take:200});
  return <><div className="eyebrow">PHÂN HỆ QUẢN LÝ</div><h1 className="heading">{cfg.title}</h1><p className="muted">{cfg.description}</p>
  <div className="card section"><div className="sectionhead"><h2>Thêm hồ sơ mới</h2><span className="pill">{rows.length} bản ghi gần nhất</span></div>
