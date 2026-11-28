@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
-import { signOut } from "./actions";
+import { signOut } from "@/actions";
 const groups=[["TỔNG QUAN",[["▦","Tổng quan","/dashboard"]]],["QUẢN LÝ",[["♟","Quân sự","/dashboard/military"],["⌂","Hộ gia đình","/dashboard/households"],["★","Đoàn thanh niên","/dashboard/youth"],["▤","Hồ sơ đất đai","/dashboard/land"]]],["TRUYỀN THÔNG & VĂN BẢN",[["◎","Mạng xã hội","/dashboard/social"],["▧","Văn bản – báo cáo","/dashboard/documents"],["✦","Trợ lý AI","/dashboard/assistant"]]]];
 export default async function DashboardLayout({children}:{children:React.ReactNode}){
  const user=await currentUser(); if(!user) redirect("/login");
