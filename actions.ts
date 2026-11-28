@@ -28,6 +28,8 @@ export async function deleteRecord(key:string,formData:FormData){
  const user=await requireEditor();if(!allowed.includes(key as ModuleKey))throw new Error("Phân hệ không hợp lệ");
  const cfg=modules[key as ModuleKey];const id=String(formData.get("id")||"");if(!id)throw new Error("Thiếu mã hồ sơ");
  await prisma.$transaction(async tx=>{
+ // Block destructive household deletion until a verified recovery flow exists.
+ if(cfg.model==="household")throw new Error("Chưa hỗ trợ xóa hộ gia đình an toàn. Hãy lưu trữ hồ sơ thay vì xóa.");
  await (tx as any)[cfg.model].delete({where:{id}});
  await tx.auditLog.create({data:{userId:user.id,action:"DELETE",entity:cfg.model,entityId:id}});
  });
