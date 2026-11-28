@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {authorized,validate} from '../netlify/functions/ai-policy.mjs';
+const secret='x'.repeat(32);
+const valid={provider:'OpenAI',task:'test',fixture:'fixture-test'};
+test('valid synthetic request',()=>assert.equal(validate(JSON.stringify(valid)),true));
+test('missing secret',()=>assert.equal(authorized('Bearer '+secret,undefined),false));
+test('valid authorization',()=>assert.equal(authorized('Bearer '+secret,secret),true));
+test('wrong authorization',()=>assert.equal(authorized('Bearer '+'y'.repeat(32),secret),false));
+test('short secret',()=>assert.equal(authorized('Bearer x','x'),false));
+test('unknown provider',()=>assert.equal(validate(JSON.stringify({...valid,provider:'unknown'})),false));
+test('extra fields rejected',()=>assert.equal(validate(JSON.stringify({...valid,data:'synthetic'})),false));
+test('mismatched fixture',()=>assert.equal(validate(JSON.stringify({...valid,fixture:'fixture-design'})),false));
+test('oversized body',()=>assert.equal(validate('x'.repeat(8193)),false));
+test('malformed JSON',()=>assert.equal(validate('{'),false));
