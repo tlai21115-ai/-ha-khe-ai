@@ -6,12 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
-    "db:seed": "tsx prisma/seed.ts",
-    "db:push": "prisma db push",
-    "postinstall": "prisma generate"
+    "db:generate": "prisma generate --schema=./schema.prisma",
+    "db:migrate": "prisma migrate dev --schema=./schema.prisma",
+    "db:deploy": "prisma migrate deploy --schema=./schema.prisma",
+    "db:seed": "tsx seed.ts",
+    "db:push": "prisma db push --schema=./schema.prisma",
+    "postinstall": "prisma generate --schema=./schema.prisma",
+    "test:ai": "node --test tests/ai-policy.test.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
