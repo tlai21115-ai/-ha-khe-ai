@@ -13,19 +13,23 @@ function parse(field:any, raw:FormDataEntryValue|null){
 export async function saveRecord(key:string,formData:FormData){
  const user=await requireEditor();if(!allowed.includes(key as ModuleKey))throw new Error("Phân hệ không hợp lệ");
  const cfg=modules[key as ModuleKey];const data:any={};
- for(const f of cfg.fields){const value=parse(f,formData.get(f.key));if(f.required&&!value)throw new Error(`Vui lòng nhập ${f.label}`);data[f.key]=value}
+ for(const f of cfg.fields){const value=parse(f,formData.get(f.key));if(f.required&&value===null)throw new Error(`Vui lòng nhập ${f.label}`);data[f.key]=value}
  const id=String(formData.get("id")||"");
- const model=(prisma as any)[cfg.model];
+ await prisma.$transaction(async tx=>{
+ const model=(tx as any)[cfg.model];
  let record;
  if(id){record=await model.update({where:{id},data})}
  else {record=await model.create({data})}
- await prisma.auditLog.create({data:{userId:user.id,action:id?"UPDATE":"CREATE",entity:cfg.model,entityId:record.id}});
+ await tx.auditLog.create({data:{userId:user.id,action:id?"UPDATE":"CREATE",entity:cfg.model,entityId:record.id}});
+ });
  revalidatePath(`/dashboard/${key}`);revalidatePath("/dashboard");
 }
 export async function deleteRecord(key:string,formData:FormData){
  const user=await requireEditor();if(!allowed.includes(key as ModuleKey))throw new Error("Phân hệ không hợp lệ");
  const cfg=modules[key as ModuleKey];const id=String(formData.get("id")||"");if(!id)throw new Error("Thiếu mã hồ sơ");
- await (prisma as any)[cfg.model].delete({where:{id}});
- await prisma.auditLog.create({data:{userId:user.id,action:"DELETE",entity:cfg.model,entityId:id}});
+ await prisma.$transaction(async tx=>{
+ await (tx as any)[cfg.model].delete({where:{id}});
+ await tx.auditLog.create({data:{userId:user.id,action:"DELETE",entity:cfg.model,entityId:id}});
+ });
  revalidatePath(`/dashboard/${key}`);revalidatePath("/dashboard");
 }
