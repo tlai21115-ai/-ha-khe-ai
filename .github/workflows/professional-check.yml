@@ -11,6 +11,18 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://test:test@localhost:5432/test
     steps:
@@ -25,3 +37,25 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run test:ai
       - run: npm run build
+      - name: Validate running application with synthetic records
+        run: |
+          npx prisma db push --schema=schema.prisma --skip-generate
+          export AUTH_SECRET="$(openssl rand -hex 32)"
+          npm run start -- -H 127.0.0.1 -p 3100 > "$RUNNER_TEMP/hakhe-next.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --fail --silent --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:3100/login >/dev/null
+          node tests/professional-runtime.mjs
+      - name: Restore and compare a PostgreSQL backup on disposable databases
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          backup="$RUNNER_TEMP/professional-test.dump"
+          docker exec "$CONTAINER_ID" pg_dump -U test -Fc test > "$backup"
+          docker exec "$CONTAINER_ID" createdb -U test rehearsal
+          docker exec -i "$CONTAINER_ID" pg_restore -U test --exit-on-error --single-transaction -d rehearsal < "$backup"
+          for db in test rehearsal; do
+            docker exec "$CONTAINER_ID" pg_dump -U test --restrict-key=ProfessionalValidation --no-owner --no-privileges "$db" > "$RUNNER_TEMP/$db.sql"
+          done
+          cmp "$RUNNER_TEMP/test.sql" "$RUNNER_TEMP/rehearsal.sql"
