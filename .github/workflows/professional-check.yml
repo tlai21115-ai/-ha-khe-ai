@@ -1,0 +1,26 @@
+name: Professional validation
+on:
+  push:
+    branches: [develop-v3.0-professional]
+  pull_request:
+    branches: [develop-v3.0-professional]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npx prisma validate --schema=./schema.prisma
+      - run: npx tsc --noEmit
+      - run: npm run test:ai
