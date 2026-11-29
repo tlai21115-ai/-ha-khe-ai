@@ -1,0 +1,12 @@
+html{-webkit-text-size-adjust:100%}
+body{min-height:100dvh}
+:focus-visible{outline:3px solid #287cbe;outline-offset:3px}
+@media(max-width:640px){
+.shell{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.sidebar,.topbar,.content{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+.field input,.field select,.field textarea{font-size:16px}
+.btn,.nav a{min-height:44px}
+.nav a{display:flex;align-items:center}
+.login{min-height:100dvh;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
