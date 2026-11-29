@@ -14,10 +14,14 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{er
    const code = error && typeof error === "object"
      ? ("errorCode" in error ? error.errorCode : "code" in error ? error.code : undefined)
      : undefined;
-   const reason = typeof code === "string" && /^P\d{4}$/.test(code)
-     ? code
-     : error instanceof Error && error.message === "AUTH_SECRET phải có ít nhất 32 ký tự"
-       ? "SESSION_CONFIG" : "LOGIN_SERVICE";
+   const message = error instanceof Error ? error.message : "";
+   let reason = "LOGIN_SERVICE";
+   if (typeof code === "string" && /^P\d{4}$/.test(code)) reason = code;
+   else if (/could not locate the Query Engine|cannot find module.*query_engine|unable to require.*query_engine/i.test(message)) reason = "DB_ENGINE";
+   else if (/Environment variable not found: DATABASE_URL/i.test(message)) reason = "DB_CONFIG";
+   else if (/can't reach database server|connection timed out/i.test(message)) reason = "DB_CONNECT";
+   else if (error instanceof Error && error.name === "PrismaClientInitializationError") reason = "DB_INIT";
+   else if (message === "AUTH_SECRET phải có ít nhất 32 ký tự") reason = "SESSION_CONFIG";
    console.error("HÀ KHÊ AI login service", reason);
  }
  redirect(ok ? "/dashboard" : "/login?error=1");
