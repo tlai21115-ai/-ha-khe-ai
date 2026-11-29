@@ -53,6 +53,12 @@ model Household {
 }
 
 model Resident {
+  fatherId String?
+  motherId String?
+  father Resident? @relation("ResidentFather", fields: [fatherId], references: [id], onDelete: SetNull)
+  mother Resident? @relation("ResidentMother", fields: [motherId], references: [id], onDelete: SetNull)
+  paternalChildren Resident[] @relation("ResidentFather")
+  maternalChildren Resident[] @relation("ResidentMother")
   militaryRecords MilitaryRecord[]
   youthMemberships YouthMember[]
   id           String    @id @default(cuid())
