@@ -1,5 +1,46 @@
 import Link from "next/link";
-import {redirect} from "next/navigation";
-import {currentUser} from "@/lib/auth";
-import {modules} from "@/lib/modules";
-export default async function Dashboard(){if(!await currentUser())redirect("/login");return <><h1 className="heading">Trung tâm điều hành</h1><p className="muted">HÀ KHÊ AI v2.0 — DEVELOPMENT</p><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:16}}>{Object.entries(modules).map(([key,m])=><Link className="card" key={key} href={"/dashboard/"+key}><h2>{m.title}</h2><p>{m.description}</p></Link>)}<Link className="card" href="/dashboard/assistant">Trợ lý AI</Link></div></>}
+import { redirect } from "next/navigation";
+import { currentUser } from "@/lib/auth";
+import { modules } from "@/lib/modules";
+import { prisma } from "@/lib/prisma";
+
+function birthDate(query: string) {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(query);
+  if (!match) return undefined;
+  const [, day, month, year] = match.map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : undefined;
+}
+
+export default async function Dashboard({searchParams}: {searchParams: Promise<{q?: string}>}) {
+  if (!await currentUser()) redirect("/login");
+  const { q } = await searchParams;
+  const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
+  const date = birthDate(query);
+  const name = { contains: query, mode: "insensitive" as const };
+  const households = query ? await prisma.household.findMany({
+    where: { OR: [{headName: name}, {members: {some: date ? {birthDate: date} : {fullName: name}}}] },
+    select: { id: true, headName: true, area: true, members: {
+      where: date ? {birthDate: date} : {fullName: name}, select: {id:true, fullName:true, relationship:true}
+    }},
+    orderBy: [{ headName:"asc" }, {id:"asc"}], take: 51,
+  }) : [];
+  return <>
+    <section className="village-hero"><p>HÀ KHÊ AI · 3.0 PROFESSIONAL</p><h1>Trung tâm điều hành thôn Hà Khê</h1>
+      <form role="search" action="/dashboard"><label htmlFor="home-query">Tra cứu chủ hộ và nhân khẩu</label>
+        <div><input id="home-query" name="q" defaultValue={query} maxLength={100} placeholder="Họ tên hoặc ngày sinh (dd/mm/yyyy)"/><button className="btn">Tìm</button></div>
+      </form>
+    </section>
+    {query && <section className="card section"><h2>Kết quả tra cứu</h2>
+      {households.length === 0 ? <p>Chưa tìm thấy hộ hoặc nhân khẩu phù hợp.</p> :
+        <ul>{households.slice(0,50).map(h => <li key={h.id}><Link href={`/dashboard/households/${h.id}`}>Chủ hộ {h.headName}{h.area && ` · ${h.area}`}</Link>
+          {h.members.map(m => <div key={m.id}>{m.fullName} · {m.relationship || "Chưa rõ quan hệ"}</div>)}</li>)}</ul>}
+      {households.length > 50 && <p>Hiển thị 50 hộ đầu tiên. Nhập tên đầy đủ để thu hẹp kết quả.</p>}
+    </section>}
+    <nav className="home-groups" aria-label="Nhóm ứng dụng"><a href="#operations">Nghiệp vụ</a><a href="#tools">Công cụ</a><a href="#system">Hệ thống</a></nav>
+    <section id="operations"><h2>Nghiệp vụ</h2><div className="modulegrid">{Object.entries(modules).map(([key,m]) =>
+      <Link className="modulecard" key={key} href={`/dashboard/${key}`}>{m.title}</Link>)}</div></section>
+    <section id="tools"><h2>Công cụ</h2><Link className="btn secondary" href="/dashboard/assistant">Trợ lý AI</Link></section>
+    <section id="system"><h2>Hệ thống</h2><Link className="btn secondary" href="/dashboard/settings">Cài đặt và tài khoản</Link></section>
+  </>;
+}

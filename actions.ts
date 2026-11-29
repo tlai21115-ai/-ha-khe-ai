@@ -14,7 +14,7 @@ function parse(field:any, raw:FormDataEntryValue|null){
 export async function saveRecord(key:string,formData:FormData){
  const user=await requireEditor();if(!allowed.includes(key as ModuleKey))throw new Error("Phân hệ không hợp lệ");
  const cfg=modules[key as ModuleKey];const data:any={};
- for(const f of cfg.fields){const value=parse(f,formData.get(f.key));if(f.required&&value===null)throw new Error(`Vui lòng nhập ${f.label}`);data[f.key]=value}
+ for(const f of cfg.fields){const value=parse(f,formData.get(f.key));if(f.required&&value===null)throw new Error(`Vui lòng nhập ${f.label}`);if(value===null && cfg.model==="socialPost" && f.key==="status"){data.status="DRAFT";continue}data[f.key]=value}
  const id=String(formData.get("id")||"");
  await prisma.$transaction(async tx=>{
  const model=(tx as any)[cfg.model];
@@ -24,6 +24,7 @@ export async function saveRecord(key:string,formData:FormData){
  await tx.auditLog.create({data:{userId:user.id,action:id?"UPDATE":"CREATE",entity:cfg.model,entityId:record.id}});
  });
  revalidatePath(`/dashboard/${key}`);revalidatePath("/dashboard");
+ if(id)redirect(`/dashboard/${key}`);
 }
 export async function deleteRecord(key:string,formData:FormData){
  const user=await requireEditor();if(!allowed.includes(key as ModuleKey))throw new Error("Phân hệ không hợp lệ");
