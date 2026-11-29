@@ -1,0 +1,23 @@
+name: Verify Netlify connection
+on:
+  push:
+    branches: [develop-v2.0]
+    paths: ['.github/workflows/netlify-connection.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  connection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify target site
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          set -eu
+          test -n "$NETLIFY_AUTH_TOKEN" || { echo "Missing NETLIFY_AUTH_TOKEN"; exit 1; }
+          test -n "$NETLIFY_SITE_ID" || { echo "Missing NETLIFY_SITE_ID"; exit 1; }
+          curl --silent --show-error --fail --max-time 30 -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID" | jq -e '.name == "quanlyhakhe"' >/dev/null
+          echo "Netlify target verified. No deployment performed."
