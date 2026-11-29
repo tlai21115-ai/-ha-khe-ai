@@ -1,5 +1,6 @@
 export type Field = { key:string; label:string; type?:"text"|"number"|"date"|"textarea"|"select"; options?:string[]; required?:boolean };
-export const modules = {
+type ModuleConfig = {model:string; title:string; description:string; fields:readonly Field[]};
+const definitions = {
  military:{model:"militaryRecord",title:"Quản lý quân sự",description:"Theo dõi công dân trong độ tuổi, đăng ký, khám tuyển và kết quả tuyển quân. Trạng thái chỉ là ghi nhận quản lý, không tự kết luận điều kiện pháp lý.",fields:[
  {key:"fullName",label:"Họ và tên",required:true},{key:"birthYear",label:"Năm sinh",type:"number"},{key:"address",label:"Địa chỉ"},{key:"phone",label:"Điện thoại"},{key:"category",label:"Diện quản lý"},{key:"status",label:"Tình trạng / kết quả"},{key:"reviewYear",label:"Năm tuyển quân",type:"number"},{key:"notes",label:"Ghi chú",type:"textarea"}]},
  households:{model:"household",title:"Hộ gia đình",description:"Quản lý hộ, chủ hộ và thông tin liên hệ. Hồ sơ này không thay thế cơ sở dữ liệu cư trú chính thức.",fields:[
@@ -14,5 +15,6 @@ export const modules = {
  {key:"title",label:"Tiêu đề bài đăng",required:true},{key:"platform",label:"Nền tảng",type:"select",options:["FACEBOOK","ZALO","OTHER"],required:true},{key:"plannedAt",label:"Thời gian dự kiến",type:"date"},{key:"status",label:"Trạng thái",type:"select",options:["DRAFT","PLANNED","PUBLISHED","CANCELLED"]},{key:"campaign",label:"Chiến dịch"},{key:"content",label:"Nội dung",type:"textarea"}]},
  documents:{model:"documentRecord",title:"Văn bản – báo cáo",description:"Theo dõi văn bản đến/đi, kế hoạch, báo cáo và tình trạng xử lý. Tệp đính kèm cần lưu ở kho riêng khi cấu hình dịch vụ lưu trữ.",fields:[
  {key:"code",label:"Số / ký hiệu"},{key:"title",label:"Tên văn bản",required:true},{key:"documentType",label:"Loại văn bản"},{key:"direction",label:"Chiều văn bản",type:"select",options:["ĐẾN","ĐI","NỘI BỘ"]},{key:"issuedAt",label:"Ngày ban hành",type:"date"},{key:"receivedAt",label:"Ngày nhận",type:"date"},{key:"status",label:"Trạng thái xử lý"},{key:"summary",label:"Trích yếu",type:"textarea"},{key:"fileKey",label:"Mã tệp lưu trữ"}]}
-} as const;
-export type ModuleKey = keyof typeof modules;
+} satisfies Record<string, ModuleConfig>;
+export type ModuleKey = keyof typeof definitions;
+export const modules: Record<ModuleKey, ModuleConfig> = definitions;
