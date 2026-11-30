@@ -1,0 +1,29 @@
+name: Publish official Hà Khê site
+on:
+  push:
+    branches: [release/3.0-professional]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: hakhe-production
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - name: Install deployment client
+        run: npm install -g netlify-cli@23
+      - name: Publish to the existing official site
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID" | jq -e '.name == "quanlyhakhe"' >/dev/null
+          netlify deploy --prod --context production --dir=.next --message "HÀ KHÊ AI 3.0 PROFESSIONAL"
