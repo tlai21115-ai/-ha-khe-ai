@@ -53,7 +53,9 @@ try {
   assert.equal(download.status,200);
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(Buffer.from(await download.arrayBuffer()));
-  assert.ok(workbook.worksheets[0].getRow(2).values.includes("001234"));
+  const sheet = workbook.worksheets[0];
+  const householdRow = sheet.getRows(2, sheet.rowCount - 1).find(row => row.values.includes(household.headName));
+  assert.ok(householdRow?.values.includes("001234"));
   assert.equal(await db.auditLog.count({where:{userId:user.id,action:"LOGIN"}}),1);
   await db.user.update({where:{id:user.id},data:{active:false}});
   assert.equal((await fetch(origin + path,{headers,redirect:"manual"})).status,401);
