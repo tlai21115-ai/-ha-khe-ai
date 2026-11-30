@@ -33,6 +33,22 @@ try {
   const search = await fetch(origin + "/dashboard?q=4%2F6%2F2001",{headers,redirect:"manual"});
   assert.equal(search.status,200);
   assert.ok((await search.text()).includes("/dashboard/households/"+household.id));
+  const parents = await db.household.create({data:{headName:"Hộ bố mẹ thử",members:{create:[
+    {fullName:"Lại Thế"}, {fullName:"Đỗ Định"}
+  ]}},include:{members:true}});
+  const fatherId = parents.members.find(p => p.fullName === "Lại Thế").id;
+  const motherId = parents.members.find(p => p.fullName === "Đỗ Định").id;
+  await db.resident.create({data:{fullName:"Lại Hoa",householdId:household.id,fatherId,motherId}});
+  const other = await db.household.create({data:{headName:"Hộ trùng tên",members:{create:[
+    {fullName:"Lại Hoa",fatherId}, {fullName:"Lại Hoa",motherId}
+  ]}}});
+  const familyQuery = encodeURIComponent("tên Hoa – bố Thế – mẹ Định");
+  const family = await fetch(origin + "/dashboard?q=" + familyQuery,{headers,redirect:"manual"});
+  assert.equal(family.status,200);
+  const results = await family.text();
+  assert.ok(results.includes("/dashboard/households/" + household.id));
+  assert.ok(!results.includes("/dashboard/households/" + other.id));
+  assert.ok(!results.includes("/dashboard/households/" + parents.id));
   const download = await fetch(origin + path,{headers,redirect:"manual"});
   assert.equal(download.status,200);
   const workbook = new ExcelJS.Workbook();
