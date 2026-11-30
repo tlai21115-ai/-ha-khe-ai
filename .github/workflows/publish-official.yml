@@ -2,7 +2,6 @@ name: Publish official Hà Khê site
 on:
   push:
     branches: [release/3.0-professional]
-    paths: [.github/workflows/publish-official.yml]
   workflow_dispatch:
 permissions:
   contents: read
