@@ -20,6 +20,11 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{er
    else if (/could not locate the Query Engine|cannot find module.*query_engine|unable to require.*query_engine/i.test(message)) reason = "DB_ENGINE";
    else if (/Environment variable not found: DATABASE_URL/i.test(message)) reason = "DB_CONFIG";
    else if (/can't reach database server|connection timed out/i.test(message)) reason = "DB_CONNECT";
+   else if (/URL must start with|invalid (database|connection) (URL|string)|Error parsing connection string/i.test(message)) reason = "DB_URL_FORMAT";
+   else if (/tenant or user not found|authentication failed|password authentication failed/i.test(message)) reason = "DB_CREDENTIAL";
+   else if (/TLS|SSL certificate/i.test(message)) reason = "DB_TLS";
+   else if (/not authorized|permission denied/i.test(message)) reason = "DB_PERMISSION";
+   else if (/query engine|libquery_engine|libssl\.so/i.test(message)) reason = "DB_ENGINE";
    else if (error instanceof Error && error.name === "PrismaClientInitializationError") reason = "DB_INIT";
    else if (message === "AUTH_SECRET phải có ít nhất 32 ký tự") reason = "SESSION_CONFIG";
    console.error("HÀ KHÊ AI login service", reason);
