@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
@@ -17,11 +18,31 @@ export default async function Dashboard({searchParams}: {searchParams: Promise<{
   const { q } = await searchParams;
   const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
   const date = birthDate(query);
-  const name = { contains: query, mode: "insensitive" as const };
+  const contains = (value: string) => ({
+    contains: value.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const,
+  });
+  const parts = query.split(/[,;–—]+|\s+-\s+/u).map(part => part.trim()).filter(Boolean);
+  const labels = parts.map(part => /^(tên|ten|bố|bo|cha|mẹ|me)\s+(.+)$/iu.exec(part));
+  const familySearch = labels.some(Boolean);
+  let resident: Prisma.ResidentWhereInput;
+  if (familySearch) {
+    resident = { AND: parts.map((part, index) => {
+      const label = labels[index];
+      const fullName = contains(label?.[2] ?? part);
+      switch (label?.[1].toLowerCase()) {
+        case "bố": case "bo": case "cha": return { father: { is: { fullName } } };
+        case "mẹ": case "me": return { mother: { is: { fullName } } };
+        default: return { fullName };
+      }
+    }) };
+  } else {
+    resident = date ? { birthDate: date } : { fullName: contains(query) };
+  }
+  const memberMatch = { members: { some: resident } };
   const households = query ? await prisma.household.findMany({
-    where: { OR: [{headName: name}, {members: {some: date ? {birthDate: date} : {fullName: name}}}] },
+    where: familySearch ? memberMatch : { OR: [{ headName: contains(query) }, memberMatch] },
     select: { id: true, headName: true, area: true, members: {
-      where: date ? {birthDate: date} : {fullName: name}, select: {id:true, fullName:true, relationship:true}
+      where: resident, select: {id:true, fullName:true, relationship:true}
     }},
     orderBy: [{ headName:"asc" }, {id:"asc"}], take: 51,
   }) : [];
@@ -29,6 +50,7 @@ export default async function Dashboard({searchParams}: {searchParams: Promise<{
     <section className="village-hero"><p>HÀ KHÊ AI · 3.0 PROFESSIONAL</p><h1>Trung tâm điều hành thôn Hà Khê</h1>
       <form role="search" action="/dashboard"><label htmlFor="home-query">Tra cứu chủ hộ và nhân khẩu</label>
         <div><input id="home-query" name="q" defaultValue={query} maxLength={100} placeholder="Họ tên hoặc ngày sinh (dd/mm/yyyy)"/><button className="btn">Tìm</button></div>
+        <small>Tìm theo gia đình, ví dụ “tên Hoa – bố Thế – mẹ Định”.</small>
       </form>
     </section>
     {query && <section className="card section"><h2>Kết quả tra cứu</h2>
