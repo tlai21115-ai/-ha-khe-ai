@@ -815,6 +815,24 @@ textarea {
   padding: 28px;
 }
 
+.forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.forgot-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  padding: 4px 2px;
+  display: inline-block;
+}
+
+.forgot-link:hover {
+  text-decoration: underline;
+}
+
 .quick-filter-row {
   display: flex;
   align-items: center;

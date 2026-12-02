@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser, login } from "@/lib/auth";
 import { ThemeToggle } from "@/app/components/ThemeToggle";
@@ -5,10 +6,10 @@ import { ThemeToggle } from "@/app/components/ThemeToggle";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; reset?: string; diag?: string }>;
 }) {
   if (await currentUser()) redirect("/dashboard");
-  const { error } = await searchParams;
+  const { error, reset, diag } = await searchParams;
 
   async function submit(data: FormData) {
     "use server";
@@ -18,8 +19,16 @@ export default async function LoginPage({
       redirect("/login?error=1");
     }
     let ok = false;
+    let diagCode = "";
     try {
       ok = await login(email, password);
+      if (!ok) {
+        const cfgEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+        const cfgPw = process.env.ADMIN_PASSWORD ?? "";
+        if (cfgEmail && email.toLowerCase() === cfgEmail && cfgPw.length > 0 && cfgPw.length < 12) {
+          diagCode = "OWNER_PW_LEN";
+        }
+      }
     } catch (error) {
       // Keep connection strings, submitted credentials and Prisma messages out of logs.
       const code =
@@ -46,9 +55,11 @@ export default async function LoginPage({
       else if (/query engine|libquery_engine|libssl\.so/i.test(message)) reason = "DB_ENGINE";
       else if (error instanceof Error && error.name === "PrismaClientInitializationError") reason = "DB_INIT";
       else if (message === "AUTH_SECRET phải có ít nhất 32 ký tự") reason = "SESSION_CONFIG";
+      diagCode = reason;
       console.error("HÀ KHÊ AI login service", reason);
     }
-    redirect(ok ? "/dashboard" : "/login?error=1");
+    if (ok) redirect("/dashboard");
+    redirect(diagCode ? `/login?error=1&diag=${encodeURIComponent(diagCode)}` : "/login?error=1");
   }
 
   return (
@@ -65,10 +76,23 @@ export default async function LoginPage({
           Đăng nhập trung tâm quản lý tổng hợp thôn Hà Khê
         </p>
 
+        {reset === "1" && (
+          <div role="status" className="status-box ok" style={{ marginBottom: 14 }}>
+            Đã đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.
+          </div>
+        )}
+
         {error && (
-          <p role="alert" className="status-box err" style={{ marginBottom: 14 }}>
-            Không thể đăng nhập. Kiểm tra thông tin hoặc cấu hình hệ thống.
-          </p>
+          <div role="alert" className="status-box err" style={{ marginBottom: 14 }}>
+            <div>
+              {diag === "OWNER_PW_LEN"
+                ? "Biến môi trường ADMIN_PASSWORD trên máy chủ hiện ngắn hơn 12 ký tự. Vui lòng đặt ít nhất 12 ký tự rồi deploy lại hoặc dùng Quên mật khẩu."
+                : "Không thể đăng nhập. Kiểm tra email/mật khẩu hoặc chọn Quên mật khẩu bên dưới."}
+            </div>
+            {diag && diag !== "OWNER_PW_LEN" && (
+              <div style={{ marginTop: 4, fontSize: 12 }}>Mã chẩn đoán hệ thống: {diag}</div>
+            )}
+          </div>
         )}
 
         <form action={submit} style={{ display: "grid", gap: 14 }}>
@@ -76,10 +100,17 @@ export default async function LoginPage({
             Email
             <input name="email" type="email" autoComplete="username" required maxLength={254} />
           </label>
-          <label className="field">
-            Mật khẩu
-            <input name="password" type="password" autoComplete="current-password" required maxLength={128} />
-          </label>
+          <div>
+            <label className="field">
+              Mật khẩu
+              <input name="password" type="password" autoComplete="current-password" required maxLength={128} />
+            </label>
+            <div className="forgot-row">
+              <Link href="/forgot-password" className="forgot-link">
+                Quên mật khẩu?
+              </Link>
+            </div>
+          </div>
           <button className="btn" type="submit" style={{ minHeight: 44 }}>
             Đăng nhập
           </button>

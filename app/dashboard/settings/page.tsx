@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { ThemeToggle } from "@/app/components/ThemeToggle";
 import { BackupRestorePanel } from "@/app/components/BackupRestorePanel";
 import { UserCreateForm } from "@/app/components/UserCreateForm";
+import { ChangePasswordForm } from "@/app/components/ChangePasswordForm";
+import { hasExternalEmailProvider } from "@/app/lib/mailer";
 import {
   changeUserRoleAction,
   toggleUserActiveAction,
@@ -68,8 +70,23 @@ export default async function SettingsPage() {
               <span>Sao lưu & phục hồi JSON</span>
               <strong>Có kiểm tra SHA-256</strong>
             </li>
+            <li>
+              <span>Email khôi phục mật khẩu</span>
+              <strong>{hasExternalEmailProvider() ? "Đã cấu hình SMTP/Resend" : "Chưa gắn biến SMTP/Resend"}</strong>
+            </li>
           </ul>
         </div>
+      </section>
+
+      <section id="change-password" className="card section">
+        <div className="sectionhead">
+          <h2>Đổi mật khẩu tài khoản</h2>
+          <span className="pill">Bảo mật phiên</span>
+        </div>
+        <p className="muted">
+          Mật khẩu mới tối thiểu 12 ký tự. Mọi thao tác đổi mật khẩu được ghi vào nhật ký bảo mật và vô hiệu hóa các liên kết khôi phục cũ.
+        </p>
+        <ChangePasswordForm />
       </section>
 
       {isAdmin ? (

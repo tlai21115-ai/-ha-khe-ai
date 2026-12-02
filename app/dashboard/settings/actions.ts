@@ -4,12 +4,117 @@ import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { requireAdmin } from "@/lib/auth";
+import {
+  OWNER_ID,
+  currentUser,
+  envPasswordFingerprint,
+  getRequestIp,
+  issueSessionCookie,
+  matchesConfiguredAdminPassword,
+  requireAdmin,
+} from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-const OWNER_ID = "hakhe-official-owner";
-
 export type UserActionResult = { ok: boolean; message: string };
+
+export async function changeOwnPasswordAction(
+  _prev: UserActionResult | null,
+  formData: FormData
+): Promise<UserActionResult> {
+  try {
+    const sessionUser = await currentUser();
+    if (!sessionUser) {
+      return { ok: false, message: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." };
+    }
+    const currentPassword = String(formData.get("currentPassword") ?? "");
+    const newPassword = String(formData.get("newPassword") ?? "");
+    const confirmPassword = String(formData.get("confirmPassword") ?? "");
+
+    if (!currentPassword || currentPassword.length > 128) {
+      return { ok: false, message: "Vui lòng nhập mật khẩu hiện tại." };
+    }
+    if (newPassword.length < 12 || newPassword.length > 128) {
+      return { ok: false, message: "Mật khẩu mới phải có từ 12 đến 128 ký tự." };
+    }
+    if (newPassword !== confirmPassword) {
+      return { ok: false, message: "Mật khẩu mới nhập lại không khớp." };
+    }
+    if (newPassword === currentPassword) {
+      return { ok: false, message: "Mật khẩu mới phải khác mật khẩu hiện tại." };
+    }
+
+    const dbUser = await prisma.user.findUnique({ where: { id: sessionUser.id } });
+    if (!dbUser?.active) {
+      return { ok: false, message: "Tài khoản không khả dụng." };
+    }
+
+    const ip = await getRequestIp();
+    let verifiedCurrent = false;
+    if (dbUser.passwordHash && (await bcrypt.compare(currentPassword, dbUser.passwordHash))) {
+      verifiedCurrent = true;
+    } else if (dbUser.role === "ADMIN" && matchesConfiguredAdminPassword(currentPassword)) {
+      const fp = envPasswordFingerprint();
+      const superseded = fp
+        ? await prisma.auditLog.findFirst({
+            where: {
+              userId: dbUser.id,
+              action: { in: ["PASSWORD_CHANGE", "PASSWORD_RESET_COMPLETE"] },
+              entityId: fp,
+            },
+            select: { id: true },
+          })
+        : null;
+      if (!superseded) verifiedCurrent = true;
+    }
+
+    if (!verifiedCurrent) {
+      await prisma.auditLog.create({
+        data: {
+          userId: dbUser.id,
+          action: "PASSWORD_CHANGE_FAILED",
+          entity: "User",
+          ipAddress: ip,
+        },
+      });
+      return { ok: false, message: "Mật khẩu hiện tại không chính xác." };
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 12);
+    const fp = envPasswordFingerprint();
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: dbUser.id },
+        data: { passwordHash: newHash },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId: dbUser.id,
+          action: "PASSWORD_CHANGE",
+          entity: "User",
+          entityId: dbUser.id,
+          ipAddress: ip,
+        },
+      });
+      if (fp && dbUser.role === "ADMIN") {
+        await tx.auditLog.create({
+          data: {
+            userId: dbUser.id,
+            action: "PASSWORD_CHANGE",
+            entity: "User",
+            entityId: fp,
+            ipAddress: ip,
+          },
+        });
+      }
+    });
+
+    await issueSessionCookie(dbUser.id, dbUser.role);
+    revalidatePath("/dashboard/settings");
+    return { ok: true, message: "Đã đổi mật khẩu thành công." };
+  } catch {
+    return { ok: false, message: "Không thể đổi mật khẩu lúc này. Vui lòng thử lại." };
+  }
+}
 
 export async function createUserAction(
   _prev: UserActionResult | null,
