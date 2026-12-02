@@ -15,17 +15,24 @@ async function addMember(householdId: string, entryId: string, form: FormData) {
   if (!fullName || fullName.length > 150 || relationship.length > 100) {
     throw new Error("Vui lòng kiểm tra họ tên và quan hệ với chủ hộ.");
   }
-  if (birthDate && (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate) || !Number.isFinite(birthDate.getTime()) ||
-      birthDate.toISOString().slice(0, 10) !== rawDate || birthDate > new Date())) {
+  if (
+    birthDate &&
+    (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate) ||
+      !Number.isFinite(birthDate.getTime()) ||
+      birthDate.toISOString().slice(0, 10) !== rawDate ||
+      birthDate > new Date())
+  ) {
     throw new Error("Ngày sinh không hợp lệ.");
   }
-  await prisma.$transaction(async tx => {
+  await prisma.$transaction(async (tx) => {
     const saved = await tx.resident.createMany({
       data: [{ id: entryId, householdId, fullName, birthDate, relationship: relationship || null }],
       skipDuplicates: true,
     });
     if (saved.count) {
-      await tx.auditLog.create({ data: { userId: user.id, action: "CREATE", entity: "resident", entityId: entryId } });
+      await tx.auditLog.create({
+        data: { userId: user.id, action: "CREATE", entity: "resident", entityId: entryId },
+      });
     }
   });
   revalidatePath("/dashboard");
@@ -42,23 +49,70 @@ export default async function HouseholdPage({ params }: { params: Promise<{ id: 
     include: { members: { orderBy: [{ fullName: "asc" }, { id: "asc" }] } },
   });
   if (!household) notFound();
-  return <>
-    <Link className="btn secondary" href="/dashboard/households">Quay lại danh sách hộ</Link>
-    <h1>Hộ ông/bà {household.headName}</h1>
-    <p>{[household.address, household.area].filter(Boolean).join(" · ")}</p>
-    {["ADMIN", "EDITOR"].includes(user.role) && <section className="card section">
-      <h2>Thêm thành viên</h2>
-      <form action={addMember.bind(null, household.id, randomUUID())} className="recordform">
-        <label className="field">Họ và tên<input name="fullName" required maxLength={150}/></label>
-        <label className="field">Ngày sinh<input name="birthDate" type="date" max={new Date().toISOString().slice(0, 10)}/></label>
-        <label className="field">Quan hệ với chủ hộ<input name="relationship" maxLength={100}/></label>
-        <button className="btn" type="submit">Lưu thành viên</button>
-      </form>
-    </section>}
-    <section className="card"><h2>Thành viên đã liên kết ({household.members.length})</h2>
-      {household.members.length ? <ul>{household.members.map(member =>
-        <li key={member.id}>{member.fullName} · {member.birthDate?.toLocaleDateString("vi-VN", {timeZone:"UTC"}) ?? "Chưa có ngày sinh"} · {member.relationship || "Chưa rõ quan hệ"}</li>
-      )}</ul> : <p>Chưa có nhân khẩu liên kết với hộ này.</p>}
-    </section>
-  </>;
+
+  return (
+    <>
+      <div className="toolbar-row" style={{ marginBottom: 12 }}>
+        <Link className="btn secondary" href="/dashboard/households">
+          ← Quay lại danh sách hộ
+        </Link>
+        {household.householdNo && <span className="pill">Mã hộ: {household.householdNo}</span>}
+      </div>
+
+      <h1 className="heading">Hộ ông/bà {household.headName}</h1>
+      <p className="muted">
+        {[household.address, household.area, household.phone && `SĐT: ${household.phone}`]
+          .filter(Boolean)
+          .join(" · ") || "Chưa có thông tin địa chỉ chi tiết"}
+      </p>
+
+      {["ADMIN", "EDITOR"].includes(user.role) && (
+        <section className="card section">
+          <div className="sectionhead">
+            <h2>Thêm thành viên</h2>
+            <span className="pill">Gắn trực tiếp vào hộ</span>
+          </div>
+          <form action={addMember.bind(null, household.id, randomUUID())} className="recordform">
+            <label className="field">
+              Họ và tên
+              <input name="fullName" required maxLength={150} />
+            </label>
+            <label className="field">
+              Ngày sinh
+              <input name="birthDate" type="date" max={new Date().toISOString().slice(0, 10)} />
+            </label>
+            <label className="field">
+              Quan hệ với chủ hộ
+              <input name="relationship" maxLength={100} />
+            </label>
+            <button className="btn" type="submit">
+              Lưu thành viên
+            </button>
+          </form>
+        </section>
+      )}
+
+      <section className="card section">
+        <div className="sectionhead">
+          <h2>Thành viên đã liên kết ({household.members.length})</h2>
+        </div>
+        {household.members.length ? (
+          <ul className="search-result-list">
+            {household.members.map((member) => (
+              <li key={member.id}>
+                <strong>{member.fullName}</strong>
+                <div className="result-member">
+                  {member.birthDate?.toLocaleDateString("vi-VN", { timeZone: "UTC" }) ??
+                    "Chưa có ngày sinh"}{" "}
+                  · {member.relationship || "Chưa rõ quan hệ"}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">Chưa có nhân khẩu liên kết với hộ này.</p>
+        )}
+      </section>
+    </>
+  );
 }
