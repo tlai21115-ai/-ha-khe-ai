@@ -1056,3 +1056,27 @@ textarea {
     font-size: 18px;
   }
 }
+
+/* Hiệu chỉnh sau kiểm tra trực quan */
+@media (min-width: 641px) {
+  .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    align-self: flex-start;
+  }
+}
+@media (max-width: 640px) {
+  .sidebar {
+    padding: 10px 14px;
+  }
+  .sidebar .nav,
+  .sidebar .subbrand {
+    display: none;
+  }
+  .sidebar .brand {
+    margin: 0;
+    font-size: 18px;
+  }
+}
