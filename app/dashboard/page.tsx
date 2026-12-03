@@ -4,9 +4,9 @@ import { currentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { normalizeSearch, searchHouseholds } from "@/lib/resident-search";
 import { APP_CARDS, APP_GROUPS } from "@/app/lib/app-catalog";
-import { AppIcon } from "@/app/components/AppIcon";
 import { WidgetsBar } from "@/app/components/WidgetsBar";
 import { CommandCenterMotion } from "@/app/components/CommandCenterMotion";
+import { AppGroupsShowcase } from "@/app/components/AppGroupsShowcase";
 
 function birthDate(query: string) {
   const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(query);
@@ -185,13 +185,24 @@ export default async function Dashboard({
     <CommandCenterMotion>
       <section className="village-hero cc-hero" id="smart-search">
         <div className="hero-top-row">
-          <p className="hero-kicker">HÀ KHÊ AI · 3.1 MOTION UI</p>
+          <div className="floating-logo" aria-hidden="true">
+            <img src="/hakhe-icon.svg" alt="" width={34} height={34} />
+            <span>HÀ KHÊ AI · 3.1 MOTION UI</span>
+          </div>
           <span className="hero-live-pill">
             {householdCount} hộ · {militaryCount + youthCount + landCount + documentCount} hồ sơ chuyên đề
           </span>
         </div>
-        <div className="motion-orb" aria-hidden="true"><span /><span /><b>AI</b></div>
-        <h1>Trung tâm điều hành thôn Hà Khê</h1>
+        <div className="hero-center-stage">
+          <Link href="/dashboard/assistant" className="motion-orb" aria-label="Mở Trợ lý AI">
+            <span />
+            <span />
+            <b>AI</b>
+          </Link>
+          <div className="hero-title-block">
+            <h1>Trung tâm điều hành thôn Hà Khê</h1>
+          </div>
+        </div>
 
         <form role="search" action="/dashboard" className="hero-search-form">
           <label htmlFor="home-query">Tra cứu thông minh & quan hệ gia đình</label>
@@ -283,58 +294,7 @@ export default async function Dashboard({
 
       <WidgetsBar />
 
-      <nav className="home-groups" aria-label="Nhóm ứng dụng chính">
-        {APP_GROUPS.map((g) => (
-          <a key={g.key} href={`#${g.key}`}>
-            <span>{g.label}</span>
-            <small>{g.badge}</small>
-          </a>
-        ))}
-      </nav>
-
-      {APP_GROUPS.map((group) => {
-        const items = APP_CARDS.filter((c) => c.group === group.key);
-        return (
-          <section id={group.key} key={group.key} className="group-section">
-            <div className="group-header">
-              <div>
-                <h2>{group.label}</h2>
-                <p className="muted">{group.desc}</p>
-              </div>
-              <span className="pill">{group.badge}</span>
-            </div>
-
-            <div className="modulegrid-3d">
-              {items.map((item) => {
-                const count = item.countKey ? counts[item.countKey] : null;
-                return (
-                  <Link
-                    key={item.key}
-                    href={item.href}
-                    className={`card-3d ${item.theme}`}
-                  >
-                    <span className="card-3d-bg" aria-hidden="true" />
-                    <span className="card-3d-shine" aria-hidden="true" />
-                    <div className="card-3d-top">
-                      <span className="card-3d-icon">
-                        <AppIcon name={item.icon} size={23} />
-                      </span>
-                      {count !== null && <span className="card-3d-count">{count} hồ sơ</span>}
-                    </div>
-                    <div className="card-3d-body">
-                      <h3>{item.title}</h3>
-                      <p>{item.subtitle}</p>
-                    </div>
-                    <div className="card-3d-foot">
-                      <span>Mở ứng dụng →</span><span className="motion-card-version">3.1 UI</span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
-        );
-      })}
+      <AppGroupsShowcase groups={APP_GROUPS} cards={APP_CARDS} counts={counts} />
     </CommandCenterMotion>
   );
 }

@@ -5,6 +5,7 @@ import { ThemeToggle } from "@/app/components/ThemeToggle";
 import { BackupRestorePanel } from "@/app/components/BackupRestorePanel";
 import { UserCreateForm } from "@/app/components/UserCreateForm";
 import { ChangePasswordForm } from "@/app/components/ChangePasswordForm";
+import { FullscreenModuleShell } from "@/app/components/FullscreenModuleShell";
 import { hasExternalEmailProvider } from "@/app/lib/mailer";
 import {
   changeUserRoleAction,
@@ -34,10 +35,7 @@ export default async function SettingsPage() {
     : [[], []];
 
   return (
-    <>
-      <div className="eyebrow">HỆ THỐNG & AN TOÀN DỮ LIỆU</div>
-      <h1 className="heading">Bảo mật, sao lưu & cài đặt</h1>
-
+    <FullscreenModuleShell eyebrow="HỆ THỐNG & AN TOÀN DỮ LIỆU" title="Bảo mật, sao lưu & cài đặt">
       <section id="security" className="settings-grid">
         <div className="card">
           <div className="sectionhead">
@@ -208,6 +206,6 @@ export default async function SettingsPage() {
           </p>
         </section>
       )}
-    </>
+    </FullscreenModuleShell>
   );
 }

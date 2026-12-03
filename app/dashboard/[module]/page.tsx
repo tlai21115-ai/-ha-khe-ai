@@ -5,6 +5,7 @@ import { modules, type Field, type ModuleKey } from "@/lib/modules";
 import { currentUser } from "@/lib/auth";
 import { saveRecord, deleteRecord } from "@/actions";
 import { TableQuickFilter } from "@/app/components/TableQuickFilter";
+import { FullscreenModuleShell } from "@/app/components/FullscreenModuleShell";
 
 const valid = Object.keys(modules) as ModuleKey[];
 
@@ -37,15 +38,7 @@ export default async function ModulePage({
   ]);
 
   return (
-    <>
-      <div className="toolbar-row" style={{ marginBottom: 10 }}>
-        <Link className="btn secondary" href="/dashboard">
-          ← Trung tâm điều hành
-        </Link>
-        <span className="eyebrow">PHÂN HỆ QUẢN LÝ</span>
-      </div>
-
-      <h1 className="heading">{cfg.title}</h1>
+    <FullscreenModuleShell eyebrow="PHÂN HỆ QUẢN LÝ" title={cfg.title}>
       <p className="muted">{cfg.description}</p>
 
       <div className="card section" id="record-form">
@@ -204,7 +197,7 @@ export default async function ModulePage({
       <p className="footer">
         Hiển thị tối đa 200 hồ sơ cập nhật gần nhất. Mọi thao tác tạo/sửa/xóa được ghi nhật ký.
       </p>
-    </>
+    </FullscreenModuleShell>
   );
 }
 

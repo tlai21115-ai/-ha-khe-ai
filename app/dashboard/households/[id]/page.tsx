@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { currentUser, requireEditor } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { FullscreenModuleShell } from "@/app/components/FullscreenModuleShell";
 
 async function addMember(householdId: string, entryId: string, form: FormData) {
   "use server";
@@ -51,7 +52,11 @@ export default async function HouseholdPage({ params }: { params: Promise<{ id: 
   if (!household) notFound();
 
   return (
-    <>
+    <FullscreenModuleShell
+      eyebrow="CHI TIẾT HỘ GIA ĐÌNH"
+      title={`Hộ ông/bà ${household.headName}`}
+      closeHref="/dashboard/households"
+    >
       <div className="toolbar-row" style={{ marginBottom: 12 }}>
         <Link className="btn secondary" href="/dashboard/households">
           ← Quay lại danh sách hộ
@@ -59,7 +64,6 @@ export default async function HouseholdPage({ params }: { params: Promise<{ id: 
         {household.householdNo && <span className="pill">Mã hộ: {household.householdNo}</span>}
       </div>
 
-      <h1 className="heading">Hộ ông/bà {household.headName}</h1>
       <p className="muted">
         {[household.address, household.area, household.phone && `SĐT: ${household.phone}`]
           .filter(Boolean)
@@ -113,6 +117,6 @@ export default async function HouseholdPage({ params }: { params: Promise<{ id: 
           <p className="muted">Chưa có nhân khẩu liên kết với hộ này.</p>
         )}
       </section>
-    </>
+    </FullscreenModuleShell>
   );
 }

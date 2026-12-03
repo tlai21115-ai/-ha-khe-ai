@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AssistantWorkspace } from "@/app/components/AssistantWorkspace";
+import { FullscreenModuleShell } from "@/app/components/FullscreenModuleShell";
 
 export default async function AssistantPage() {
   const user = await currentUser();
@@ -20,9 +21,7 @@ export default async function AssistantPage() {
     ]);
 
   return (
-    <>
-      <div className="eyebrow">CÔNG CỤ HỖ TRỢ</div>
-      <h1 className="heading">Trợ lý HÀ KHÊ AI</h1>
+    <FullscreenModuleShell eyebrow="CÔNG CỤ HỖ TRỢ" title="Trợ lý HÀ KHÊ AI">
       <AssistantWorkspace
         stats={{
           households,
@@ -35,6 +34,6 @@ export default async function AssistantPage() {
           documents,
         }}
       />
-    </>
+    </FullscreenModuleShell>
   );
 }

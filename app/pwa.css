@@ -4,6 +4,14 @@ html {
 
 body {
   min-height: 100dvh;
+  min-height: -webkit-fill-available;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+a {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 :focus-visible {
@@ -24,12 +32,14 @@ body {
   .field input,
   .field select,
   .field textarea,
-  .hero-search-row input {
+  .hero-search-row input,
+  .quick-filter-input {
     font-size: 16px;
   }
   .btn,
   .nav a,
-  .mobile-bottom-nav a {
+  .mobile-bottom-nav a,
+  .home-group-tab {
     min-height: 44px;
   }
 }

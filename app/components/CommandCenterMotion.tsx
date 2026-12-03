@@ -17,7 +17,33 @@ export function CommandCenterMotion({ children }: { children: React.ReactNode })
       gsap.fromTo(
         ".cc-hero",
         { y: 18, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.55, ease: "power3.out", clearProps: "transform,opacity" }
+        { y: 0, opacity: 1, duration: 0.52, ease: "power3.out", force3D: true, clearProps: "transform,opacity" }
+      );
+      gsap.fromTo(
+        ".floating-logo",
+        { y: 0, rotateY: -4 },
+        {
+          y: -6,
+          rotateY: 4,
+          duration: 2.8,
+          repeat: -1,
+          yoyo: true,
+          ease: "sine.inOut",
+          force3D: true,
+        }
+      );
+      gsap.fromTo(
+        ".motion-orb",
+        { y: 0, scale: 1 },
+        {
+          y: -7,
+          scale: 1.03,
+          duration: 2.6,
+          repeat: -1,
+          yoyo: true,
+          ease: "sine.inOut",
+          force3D: true,
+        }
       );
       gsap.fromTo(
         ".cc-widget",
@@ -26,23 +52,25 @@ export function CommandCenterMotion({ children }: { children: React.ReactNode })
           y: 0,
           opacity: 1,
           duration: 0.45,
-          stagger: 0.08,
-          delay: 0.1,
+          stagger: 0.07,
+          delay: 0.08,
           ease: "power2.out",
+          force3D: true,
           clearProps: "transform,opacity",
         }
       );
       gsap.fromTo(
         ".card-3d",
-        { y: 20, opacity: 0, rotateX: 6 },
+        { y: 18, opacity: 0, rotateX: 5 },
         {
           y: 0,
           opacity: 1,
           rotateX: 0,
-          duration: 0.5,
-          stagger: 0.04,
-          delay: 0.18,
+          duration: 0.46,
+          stagger: 0.035,
+          delay: 0.14,
           ease: "power2.out",
+          force3D: true,
           clearProps: "transform,opacity",
         }
       );
