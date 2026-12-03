@@ -326,7 +326,7 @@ export default async function Dashboard({
                       <p>{item.subtitle}</p>
                     </div>
                     <div className="card-3d-foot">
-                      <span>Mở ứng dụng →</span>
+                      <span>Mở ứng dụng →</span><span className="motion-card-version">3.1 UI</span>
                     </div>
                   </Link>
                 );
