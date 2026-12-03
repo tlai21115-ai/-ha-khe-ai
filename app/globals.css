@@ -1109,3 +1109,12 @@ textarea {
 .cc-root .card-3d:focus-visible{outline:3px solid #38bdf8;outline-offset:4px}
 @media(hover:none){.cc-root .card-3d:active{transform:scale(.98);transition:transform .12s ease}}
 @media(prefers-reduced-motion:reduce){.cc-root .motion-orb span{animation:none}.cc-root .card-3d{transition:none!important;animation:none!important}}
+
+.cc-root .card-3d{transform-style:preserve-3d;perspective:900px}
+.cc-root .card-3d-icon{transform:translateZ(18px);transition:transform .25s ease}
+.cc-root .card-3d-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cc-root .motion-card-version{font-size:10px;opacity:.8;white-space:nowrap}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.cc-root .card-3d:hover .card-3d-icon{transform:translateZ(30px) rotateY(12deg)}}
+@media(max-width:600px){.cc-root .modulegrid-3d{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cc-root .card-3d{min-width:0}.cc-root .card-3d-body{overflow-wrap:anywhere}.cc-root .card-3d-foot{flex-wrap:wrap}}
+@media(max-width:350px){.cc-root .modulegrid-3d{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.cc-root .card-3d-icon{transition:none;transform:none}}
