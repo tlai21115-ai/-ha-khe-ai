@@ -63,18 +63,31 @@ export async function sendPasswordResetEmail(params: {
     </div>
   `;
 
-  const smtpHost = process.env.SMTP_HOST?.trim();
-  const smtpUser = process.env.SMTP_USER?.trim();
-  const smtpPass = process.env.SMTP_PASS?.trim();
+  const rawHost = process.env.SMTP_HOST?.trim() ?? "";
+  const smtpHost = rawHost.replace(/^https?:\/\//i, "").replace(/\/+$/, "").trim();
+  const smtpUser = process.env.SMTP_USER?.trim() ?? "";
+  const rawPass = process.env.SMTP_PASS ?? "";
+  const isGmail =
+    smtpHost.toLowerCase().includes("gmail") || smtpUser.toLowerCase().endsWith("@gmail.com");
+  const smtpPass = isGmail ? rawPass.replace(/\s+/g, "") : rawPass.trim();
+
   if (smtpHost && smtpUser && smtpPass) {
     const nodemailer = await import("nodemailer");
-    const port = Number(process.env.SMTP_PORT || 465);
+    const createTransport =
+      nodemailer.createTransport ?? nodemailer.default?.createTransport;
+    if (typeof createTransport !== "function") {
+      throw new Error("MAIL_MODULE_LOAD");
+    }
+    const port = Number(String(process.env.SMTP_PORT || "465").trim()) || 465;
     const from = process.env.SMTP_FROM?.trim() || `"HÀ KHÊ AI" <${smtpUser}>`;
-    const transporter = nodemailer.default.createTransport({
+    const transporter = createTransport({
       host: smtpHost,
       port,
       secure: port === 465,
       auth: { user: smtpUser, pass: smtpPass },
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
     });
     await transporter.sendMail({ from, to: params.to, subject, text, html });
     return { delivered: true, channel: "smtp" };

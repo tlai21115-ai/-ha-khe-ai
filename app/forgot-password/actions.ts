@@ -151,10 +151,42 @@ export async function requestPasswordResetAction(
         "Nếu địa chỉ email thuộc tài khoản hợp lệ trên hệ thống, liên kết xác minh đặt lại mật khẩu (hiệu lực 15 phút) đã được gửi tới hộp thư của bạn.",
     };
   } catch (error) {
-    console.error("HÀ KHÊ AI password reset service", error instanceof Error ? error.name : "ERR");
+    const code =
+      error && typeof error === "object"
+        ? "errorCode" in error
+          ? String(error.errorCode)
+          : "code" in error
+            ? String(error.code)
+            : ""
+        : "";
+    const msg = error instanceof Error ? error.message : "";
+    let diag = "RESET_SERVICE";
+    if (/^P\d{4}$/.test(code)) diag = code;
+    else if (code === "EAUTH" || /535|invalid login|username and password not accepted|badcredentials/i.test(msg))
+      diag = "SMTP_AUTH";
+    else if (code === "ETIMEDOUT" || /timeout/i.test(msg)) diag = "SMTP_TIMEOUT";
+    else if (["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ESOCKET", "ECONNRESET"].includes(code))
+      diag = "SMTP_CONNECT";
+    else if (/wrong version number|TLS|SSL certificate/i.test(msg)) diag = "SMTP_TLS";
+    else if (/Environment variable not found: DATABASE_URL/i.test(msg)) diag = "DB_CONFIG";
+    else if (/can't reach database server|connection timed out/i.test(msg)) diag = "DB_CONNECT";
+    else if (/tenant or user not found|authentication failed|password authentication failed/i.test(msg))
+      diag = "DB_CREDENTIAL";
+    else if (/query engine|libquery_engine|libssl\.so/i.test(msg)) diag = "DB_ENGINE";
+    else if (error instanceof Error && error.name === "PrismaClientInitializationError") diag = "DB_INIT";
+    else if (msg === "AUTH_SECRET phải có ít nhất 32 ký tự") diag = "SESSION_CONFIG";
+    else if (msg === "MAIL_MODULE_LOAD") diag = "MAIL_MODULE";
+
+    console.error("HÀ KHÊ AI password reset service", diag);
+    const hint =
+      diag === "SMTP_AUTH"
+        ? " Kiểm tra lại SMTP_USER (Gmail) và SMTP_PASS (phải là Mật khẩu ứng dụng 16 ký tự của Google)."
+        : diag === "SMTP_TLS" || diag === "SMTP_CONNECT" || diag === "SMTP_TIMEOUT"
+          ? " Kiểm tra lại SMTP_HOST (smtp.gmail.com) và SMTP_PORT (465)."
+          : "";
     return {
       ok: false,
-      message: "Không thể gửi email xác minh lúc này. Vui lòng kiểm tra cấu hình dịch vụ email hệ thống.",
+      message: `Không thể gửi email xác minh lúc này (Mã chẩn đoán: ${diag}).${hint}`,
     };
   }
 }
