@@ -1098,3 +1098,14 @@ textarea {
     font-size: 18px;
   }
 }
+
+
+/* 3.1 Motion UI — scoped dashboard enhancement */
+.cc-root .motion-orb{position:relative;isolation:isolate;width:92px;height:92px;margin:18px auto;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d8ffff,#209bc9 28%,#123c70 66%,#07162c);box-shadow:0 0 35px #32b8ff66,inset 0 0 14px #80eaff88;color:white}
+.cc-root .motion-orb b{font-size:24px;letter-spacing:3px;text-shadow:0 0 12px white}
+.cc-root .motion-orb span{position:absolute;inset:30% -20%;border:1px solid #92eaff;border-radius:50%;transform:rotate(-30deg);animation:hk-orbit 8s linear infinite;pointer-events:none}
+.cc-root .motion-orb span:nth-child(2){transform:rotate(45deg);animation-direction:reverse;animation-duration:11s}
+@keyframes hk-orbit{to{transform:rotate(330deg)}}
+.cc-root .card-3d:focus-visible{outline:3px solid #38bdf8;outline-offset:4px}
+@media(hover:none){.cc-root .card-3d:active{transform:scale(.98);transition:transform .12s ease}}
+@media(prefers-reduced-motion:reduce){.cc-root .motion-orb span{animation:none}.cc-root .card-3d{transition:none!important;animation:none!important}}
