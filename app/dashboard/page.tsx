@@ -185,11 +185,12 @@ export default async function Dashboard({
     <CommandCenterMotion>
       <section className="village-hero cc-hero" id="smart-search">
         <div className="hero-top-row">
-          <p className="hero-kicker">HÀ KHÊ AI · 3.0 PROFESSIONAL</p>
+          <p className="hero-kicker">HÀ KHÊ AI · 3.1 MOTION UI</p>
           <span className="hero-live-pill">
             {householdCount} hộ · {militaryCount + youthCount + landCount + documentCount} hồ sơ chuyên đề
           </span>
         </div>
+        <div className="motion-orb" aria-hidden="true"><span /><span /><b>AI</b></div>
         <h1>Trung tâm điều hành thôn Hà Khê</h1>
 
         <form role="search" action="/dashboard" className="hero-search-form">
