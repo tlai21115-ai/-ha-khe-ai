@@ -15,6 +15,9 @@ export default async function SettingsPage() {
   const user = await currentUser();
   if (!user) redirect("/login");
   const isAdmin = user.role === "ADMIN";
+  const configuredOwnerEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const displayUserEmail = (id: string, email: string) =>
+    id === "hakhe-official-owner" && configuredOwnerEmail ? configuredOwnerEmail : email;
 
   const [users, logs] = isAdmin
     ? await Promise.all([
@@ -124,10 +127,11 @@ export default async function SettingsPage() {
                 <tbody>
                   {users.map((u) => {
                     const locked = u.id === "hakhe-official-owner" || u.id === user.id;
+                    const shownEmail = displayUserEmail(u.id, u.email);
                     return (
                       <tr key={u.id}>
                         <td>{u.displayName}</td>
-                        <td>{u.email}</td>
+                        <td>{shownEmail}</td>
                         <td>{u.role}</td>
                         <td>{u.active ? "Đang hoạt động" : "Đã khóa"}</td>
                         <td>

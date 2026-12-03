@@ -223,8 +223,12 @@ export async function verifyPasswordResetToken(token: string) {
     });
     if (alreadyUsed) return null;
 
+    const configuredEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+    const displayEmail =
+      user.id === OWNER_ID && configuredEmail ? configuredEmail : user.email;
+
     return {
-      user: { id: user.id, email: user.email, displayName: user.displayName, role: user.role },
+      user: { id: user.id, email: displayEmail, displayName: user.displayName, role: user.role },
       jti: payload.jti,
     };
   } catch {
@@ -238,10 +242,16 @@ export async function currentUser() {
   try {
     const { payload } = await jwtVerify(token, secret(), { algorithms: ["HS256"] });
     if (!payload.sub) return null;
-    return await prisma.user.findUnique({
+    const u = await prisma.user.findUnique({
       where: { id: String(payload.sub), active: true },
       select: { id: true, email: true, displayName: true, role: true },
     });
+    if (!u) return null;
+    const configuredEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+    return {
+      ...u,
+      email: u.id === OWNER_ID && configuredEmail ? configuredEmail : u.email,
+    };
   } catch {
     return null;
   }

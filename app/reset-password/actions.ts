@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import type { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import {
   envPasswordFingerprint,
@@ -41,25 +42,15 @@ export async function confirmPasswordResetAction(
     }
 
     const ip = await getRequestIp();
-    const newHash = await bcrypt.hash(password, 12);
+    const newHash = await bcrypt.hash(password, 10);
     const fp = envPasswordFingerprint();
 
-    const ok = await prisma.$transaction(async (tx) => {
-      const used = await tx.auditLog.findFirst({
-        where: {
-          action: "PASSWORD_RESET_COMPLETE",
-          entityId: `jti:${verified.jti}`,
-        },
-        select: { id: true },
-      });
-      if (used) return false;
-
-      await tx.user.update({
+    const ops: Prisma.PrismaPromise<unknown>[] = [
+      prisma.user.update({
         where: { id: verified.user.id },
         data: { passwordHash: newHash },
-      });
-
-      await tx.auditLog.create({
+      }),
+      prisma.auditLog.create({
         data: {
           userId: verified.user.id,
           action: "PASSWORD_RESET_COMPLETE",
@@ -67,10 +58,12 @@ export async function confirmPasswordResetAction(
           entityId: `jti:${verified.jti}`,
           ipAddress: ip,
         },
-      });
+      }),
+    ];
 
-      if (fp && verified.user.role === "ADMIN") {
-        await tx.auditLog.create({
+    if (fp && verified.user.role === "ADMIN") {
+      ops.push(
+        prisma.auditLog.create({
           data: {
             userId: verified.user.id,
             action: "PASSWORD_RESET_COMPLETE",
@@ -78,19 +71,40 @@ export async function confirmPasswordResetAction(
             entityId: fp,
             ipAddress: ip,
           },
-        });
-      }
-      return true;
-    });
-
-    if (!ok) {
-      return { ok: false, message: "Liên kết xác minh này đã được sử dụng." };
+        })
+      );
     }
 
+    await prisma.$transaction(ops);
     await logout();
     succeeded = true;
-  } catch {
-    return { ok: false, message: "Không thể đặt lại mật khẩu lúc này. Vui lòng thử lại." };
+  } catch (error) {
+    const code =
+      error && typeof error === "object"
+        ? "errorCode" in error
+          ? String(error.errorCode)
+          : "code" in error
+            ? String(error.code)
+            : ""
+        : "";
+    const msg = error instanceof Error ? error.message : "";
+    let diag = "RESET_CONFIRM";
+    if (/^P\d{4}$/.test(code)) diag = code;
+    else if (/Environment variable not found: DATABASE_URL/i.test(msg)) diag = "DB_CONFIG";
+    else if (/can't reach database server|connection timed out/i.test(msg)) diag = "DB_CONNECT";
+    else if (/tenant or user not found|authentication failed|password authentication failed/i.test(msg))
+      diag = "DB_CREDENTIAL";
+    else if (/not authorized|permission denied/i.test(msg)) diag = "DB_PERMISSION";
+    else if (/TLS|SSL certificate/i.test(msg)) diag = "DB_TLS";
+    else if (/query engine|libquery_engine|libssl\.so/i.test(msg)) diag = "DB_ENGINE";
+    else if (error instanceof Error && error.name === "PrismaClientInitializationError") diag = "DB_INIT";
+    else if (msg === "AUTH_SECRET phải có ít nhất 32 ký tự") diag = "SESSION_CONFIG";
+
+    console.error("HÀ KHÊ AI reset confirm service", diag);
+    return {
+      ok: false,
+      message: `Không thể đặt lại mật khẩu lúc này (Mã chẩn đoán: ${diag}). Vui lòng thử lại.`,
+    };
   }
 
   if (succeeded) {
