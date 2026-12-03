@@ -49,13 +49,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <span aria-hidden="true">⚙</span>
           <span>Bảo mật, sao lưu & cài đặt</span>
         </Link>
-        <div className="sidebar-version">3.0 PROFESSIONAL</div>
+        <div className="sidebar-version">3.1 MOTION UI</div>
       </aside>
 
       <div className="main">
         <header className="topbar">
           <div className="topbar-left">
-            <span className="topbar-badge">HÀ KHÊ AI 3.0</span>
+            <span className="topbar-badge">HÀ KHÊ AI 3.1</span>
             <span className="topbar-title">Không gian quản trị</span>
           </div>
           <div className="topbar-actions">
