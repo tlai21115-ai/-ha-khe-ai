@@ -158,11 +158,15 @@ export async function login(email: string, password: string): Promise<boolean> {
 
     if (!superseded) {
       authenticated = true;
-      const syncedHash = await bcrypt.hash(password, 12);
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { passwordHash: syncedHash },
-      });
+      try {
+        const syncedHash = await bcrypt.hash(password, 10);
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { passwordHash: syncedHash },
+        });
+      } catch {
+        // DB role may be read-only on User table (e.g. Supabase RLS/GRANT); allow configured owner login.
+      }
     }
   }
 

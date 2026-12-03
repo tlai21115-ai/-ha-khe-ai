@@ -111,7 +111,15 @@ export async function changeOwnPasswordAction(
     await issueSessionCookie(dbUser.id, dbUser.role);
     revalidatePath("/dashboard/settings");
     return { ok: true, message: "Đã đổi mật khẩu thành công." };
-  } catch {
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "";
+    if (/not authorized|permission denied/i.test(msg)) {
+      return {
+        ok: false,
+        message:
+          "Quyền kết nối CSDL Supabase hiện chưa cho phép cập nhật bảng User (Mã: DB_PERMISSION).",
+      };
+    }
     return { ok: false, message: "Không thể đổi mật khẩu lúc này. Vui lòng thử lại." };
   }
 }

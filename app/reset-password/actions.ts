@@ -101,6 +101,13 @@ export async function confirmPasswordResetAction(
     else if (msg === "AUTH_SECRET phải có ít nhất 32 ký tự") diag = "SESSION_CONFIG";
 
     console.error("HÀ KHÊ AI reset confirm service", diag);
+    if (diag === "DB_PERMISSION") {
+      return {
+        ok: false,
+        message:
+          "Quyền kết nối CSDL Supabase hiện chưa cho phép cập nhật bảng User (Mã chẩn đoán: DB_PERMISSION). Bạn vẫn có thể đăng nhập bằng ADMIN_PASSWORD trên Netlify, hoặc cấp quyền UPDATE bảng User trên Supabase.",
+      };
+    }
     return {
       ok: false,
       message: `Không thể đặt lại mật khẩu lúc này (Mã chẩn đoán: ${diag}). Vui lòng thử lại.`,
