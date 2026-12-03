@@ -40,13 +40,17 @@ export async function GET(
   });
 
   if (new URL(request.url).searchParams.get("format") === "xlsx") {
-    const { makeWorkbook } = await import("@/exports/workbook");
+    const isTemplate = new URL(request.url).searchParams.get("template") === "1";
+    const { makeWorkbook, makeTemplateWorkbook } = await import("@/exports/workbook");
     try {
-      const bytes = await makeWorkbook(config.title, config.fields, rows);
-      return new Response(bytes, {headers: {
+      const bytes = isTemplate
+        ? await makeTemplateWorkbook(config.title, config.fields)
+        : await makeWorkbook(config.title, config.fields, rows);
+      const fileSuffix = isTemplate ? "-mau-nhap" : "";
+      return new Response(Buffer.from(bytes), {headers: {
         ...headers,
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="ha-khe-${module}.xlsx"`,
+        "Content-Disposition": `attachment; filename="ha-khe-${module}${fileSuffix}.xlsx"`,
       }});
     } catch (error) {
       if (!(error instanceof RangeError) || error.message !== "EXCEL_CELL_LIMIT") throw error;

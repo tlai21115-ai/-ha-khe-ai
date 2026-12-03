@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { normalizeSearch, searchHouseholds } from "@/lib/resident-search";
 import { APP_CARDS, APP_GROUPS } from "@/app/lib/app-catalog";
 import { WidgetsBar } from "@/app/components/WidgetsBar";
+import { BentoInsights } from "@/app/components/BentoInsights";
 import { CommandCenterMotion } from "@/app/components/CommandCenterMotion";
 import { AppGroupsShowcase } from "@/app/components/AppGroupsShowcase";
 
@@ -40,6 +41,7 @@ export default async function Dashboard({
   const [
     militaryCount,
     householdCount,
+    residentCount,
     youthCount,
     landCount,
     socialCount,
@@ -49,6 +51,7 @@ export default async function Dashboard({
   ] = await Promise.all([
     prisma.militaryRecord.count(),
     prisma.household.count(),
+    prisma.resident.count(),
     prisma.youthMember.count(),
     prisma.landRecord.count(),
     prisma.socialAccount.count(),
@@ -212,7 +215,7 @@ export default async function Dashboard({
               name="q"
               defaultValue={query}
               maxLength={100}
-              placeholder="Tên không dấu/có dấu, mã hộ, SĐT, ngày sinh (dd/mm/yyyy)..."
+              placeholder="Tên, mã hộ, SĐT hoặc dd/mm/yyyy..."
             />
             <button className="btn" type="submit">
               Tìm kiếm
@@ -293,6 +296,17 @@ export default async function Dashboard({
       )}
 
       <WidgetsBar />
+
+      <BentoInsights
+        counts={{
+          households: householdCount,
+          residents: residentCount,
+          military: militaryCount,
+          youth: youthCount,
+          land: landCount,
+          documents: documentCount,
+        }}
+      />
 
       <AppGroupsShowcase groups={APP_GROUPS} cards={APP_CARDS} counts={counts} />
     </CommandCenterMotion>

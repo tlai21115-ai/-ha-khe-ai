@@ -6,6 +6,7 @@ import { currentUser } from "@/lib/auth";
 import { saveRecord, deleteRecord } from "@/actions";
 import { TableQuickFilter } from "@/app/components/TableQuickFilter";
 import { FullscreenModuleShell } from "@/app/components/FullscreenModuleShell";
+import { ExcelImportPanel } from "@/app/components/ExcelImportPanel";
 
 const valid = Object.keys(modules) as ModuleKey[];
 
@@ -65,6 +66,7 @@ export default async function ModulePage({
                 )}
               </div>
             </form>
+            <ExcelImportPanel moduleKey={key} />
           </>
         ) : (
           <p className="muted">Tài khoản chỉ xem. Liên hệ quản trị viên để được cấp quyền chỉnh sửa.</p>

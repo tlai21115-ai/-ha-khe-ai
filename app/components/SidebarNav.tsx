@@ -33,7 +33,7 @@ export function SidebarNav({ groups }: { groups: NavGroup[] }) {
 export function MobileBottomNav({
   items,
 }: {
-  items: { icon: string; label: string; href: string }[];
+  items: { icon: string; label: string; href: string; isOrb?: boolean }[];
 }) {
   const pathname = usePathname();
   return (
@@ -44,8 +44,12 @@ export function MobileBottomNav({
             ? pathname === "/dashboard"
             : pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (
-          <Link key={item.href} href={item.href} className={active ? "active" : undefined}>
-            <span className="mbn-icon" aria-hidden="true">
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`${active ? "active" : ""} ${item.isOrb ? "mbn-orb-link" : ""}`.trim()}
+          >
+            <span className={item.isOrb ? "mbn-orb" : "mbn-icon"} aria-hidden="true">
               {item.icon}
             </span>
             <span>{item.label}</span>

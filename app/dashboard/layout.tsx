@@ -28,10 +28,10 @@ const groups: [string, [string, string, string][]][] = [
 ];
 
 const mobileLinks = [
-  { icon: "▦", label: "Tổng quan", href: "/dashboard" },
+  { icon: "▦", label: "Trang chủ", href: "/dashboard" },
   { icon: "⌂", label: "Hộ dân", href: "/dashboard/households" },
+  { icon: "AI", label: "Trợ lý", href: "/dashboard/assistant", isOrb: true },
   { icon: "♟", label: "Quân sự", href: "/dashboard/military" },
-  { icon: "✦", label: "Trợ lý AI", href: "/dashboard/assistant" },
   { icon: "⚙", label: "Hệ thống", href: "/dashboard/settings" },
 ];
 

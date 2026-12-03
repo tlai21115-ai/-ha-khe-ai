@@ -45,7 +45,7 @@ export default async function SettingsPage() {
           <p><strong>Họ tên hiển thị:</strong> {user.displayName}</p>
           <p><strong>Email:</strong> {user.email}</p>
           <div className="toolbar-row" style={{ marginTop: 12 }}>
-            <ThemeToggle />
+            <ThemeToggle variant="segmented" />
           </div>
         </div>
 

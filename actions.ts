@@ -39,3 +39,89 @@ export async function deleteRecord(key:string,formData:FormData){
 }
 
 export async function signOut(){await logout();redirect("/login")}
+
+export type ExcelImportResult = {
+  ok: boolean;
+  mode: "preview" | "import";
+  message: string;
+  validCount?: number;
+  importedCount?: number;
+  errors?: string[];
+};
+
+export async function importExcelAction(
+  key: string,
+  _prev: ExcelImportResult | null,
+  formData: FormData
+): Promise<ExcelImportResult> {
+  const mode = formData.get("mode") === "import" ? "import" : "preview";
+  try {
+    const user = await requireEditor();
+    if (!allowed.includes(key as ModuleKey)) {
+      return { ok: false, mode, message: "Phân hệ không hợp lệ." };
+    }
+    const cfg = modules[key as ModuleKey];
+    const file = formData.get("excelFile");
+    if (!(file instanceof File) || file.size === 0) {
+      return { ok: false, mode, message: "Vui lòng chọn tệp Excel (.xlsx) hợp lệ." };
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      return { ok: false, mode, message: "Tệp Excel vượt quá giới hạn 5 MB." };
+    }
+
+    const { parseWorkbookImport } = await import("@/exports/workbook");
+    const parsed = await parseWorkbookImport(await file.arrayBuffer(), cfg.fields, cfg.model);
+
+    if (parsed.errors.length > 0) {
+      return {
+        ok: false,
+        mode,
+        validCount: parsed.records.length,
+        errors: parsed.errors.slice(0, 12),
+        message: `Phát hiện ${parsed.errors.length} lỗi định dạng (hợp lệ ${parsed.records.length}/${parsed.totalRows} dòng). Vui lòng sửa tệp trước khi nhập.`,
+      };
+    }
+    if (parsed.records.length === 0) {
+      return { ok: false, mode, message: "Không có dòng dữ liệu nào trong tệp Excel." };
+    }
+
+    if (mode === "preview") {
+      return {
+        ok: true,
+        mode: "preview",
+        validCount: parsed.records.length,
+        message: `Tệp hợp lệ: sẵn sàng nhập ${parsed.records.length} bản ghi vào "${cfg.title}".`,
+      };
+    }
+
+    let importedCount = 0;
+    await prisma.$transaction(async (tx) => {
+      const model = (tx as any)[cfg.model];
+      const res = await model.createMany({
+        data: parsed.records,
+        skipDuplicates: true,
+      });
+      importedCount = res?.count ?? parsed.records.length;
+      await tx.auditLog.create({
+        data: {
+          userId: user.id,
+          action: "IMPORT_EXCEL",
+          entity: cfg.model,
+          entityId: `count:${importedCount}`,
+        },
+      });
+    });
+
+    revalidatePath(`/dashboard/${key}`);
+    revalidatePath("/dashboard");
+    return {
+      ok: true,
+      mode: "import",
+      importedCount,
+      message: `Đã nhập thành công ${importedCount} bản ghi vào phân hệ "${cfg.title}".`,
+    };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "Không thể đọc tệp Excel.";
+    return { ok: false, mode, message: `Lỗi xử lý tệp Excel: ${msg}` };
+  }
+}
