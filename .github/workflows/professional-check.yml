@@ -1,7 +1,7 @@
 name: Professional validation
 on:
   push:
-    branches: [develop-v3.0-professional]
+    branches: [develop-v3.0-professional, develop-v3.1-motion-ui]
   pull_request:
     branches: [develop-v3.0-professional]
   workflow_dispatch:
