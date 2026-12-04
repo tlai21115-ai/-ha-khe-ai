@@ -154,7 +154,7 @@ async function parseRows(
   }
   const buffer = await workbook.xlsx.writeBuffer();
   const arrayBuffer = new ArrayBuffer(buffer.byteLength);
-  new Uint8Array(arrayBuffer).set(buffer);
+  new Uint8Array(arrayBuffer).set(Array.from(buffer));
   return parseWorkbookImport(arrayBuffer, fields, modelName);
 }
 
