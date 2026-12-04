@@ -50,8 +50,8 @@ Trang thử nghiệm được đặt tại `/ha-khe-ai-8.2-test.html` để mở
 
 ## Nhập dữ liệu nhiều định dạng
 
-- Hỗ trợ XLSX, CSV, TSV, TXT, JSON và XML; có thể chọn tối đa 5 tệp trong một lượt (500 dòng, tổng 4 MB).
-- Cột được nhận diện theo tên trường hoặc các tiêu đề phổ biến tiếng Việt. Tệp .xls đời cũ cần lưu lại thành .xlsx.
+- Hỗ trợ XLSX, CSV, TSV, TXT, JSON, XML và DOCX (bảng Word có hàng tiêu đề); có thể chọn tối đa 5 tệp trong một lượt (500 dòng, tổng 4 MB).
+- Cột được nhận diện theo tên trường hoặc các tiêu đề phổ biến tiếng Việt. Tệp .xls đời cũ cần lưu lại thành .xlsx; tệp Word .doc đời cũ cần lưu lại thành .docx.
 - Nút **Kiểm tra tệp** chỉ đọc và báo lỗi/trùng lặp; dữ liệu chỉ được ghi sau khi người dùng xác nhận và chọn **Nhập vào hệ thống**.
 - Các bản ghi nhập qua phân hệ dùng cùng tài khoản, quyền ADMIN/EDITOR, cơ sở dữ liệu và nhật ký của ứng dụng. Trong chi tiết từng hộ, thành viên được gắn trực tiếp vào hộ đang mở.
 - Mỗi tệp và tổng mỗi lượt tối đa 4 MB để nằm trong giới hạn tải lên của Netlify. Các tệp được xử lý ở máy chủ ứng dụng; không gửi dữ liệu nhập lên dịch vụ AI.

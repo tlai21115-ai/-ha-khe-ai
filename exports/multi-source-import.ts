@@ -1,8 +1,10 @@
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
 import type { Field } from "@/lib/modules";
 import { parseWorkbookImport, type ParsedImportResult } from "@/exports/workbook";
 
 const MAX_ROWS = 500;
+const MAX_DOCX_XML_BYTES = 8 * 1024 * 1024;
 const MAX_TEXT_BYTES = 5 * 1024 * 1024;
 
 function decodeText(bytes: ArrayBuffer): string {
@@ -157,6 +159,64 @@ async function parseRows(
   return parseWorkbookImport(arrayBuffer, fields, modelName);
 }
 
+
+async function parseWordDocument(
+  bytes: ArrayBuffer,
+  fields: readonly Field[],
+  modelName: string
+): Promise<ParsedImportResult> {
+  const archive = await JSZip.loadAsync(bytes);
+  const document = archive.file("word/document.xml");
+  if (!document) {
+    return { records: [], errors: ["Không tìm thấy nội dung Word document.xml trong tệp."], totalRows: 0 };
+  }
+  const declaredSize = (document as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize;
+  if (declaredSize && declaredSize > MAX_DOCX_XML_BYTES) {
+    return { records: [], errors: ["Nội dung Word vượt quá giới hạn xử lý 8 MB."], totalRows: 0 };
+  }
+  const xml = await document.async("string");
+  if (new TextEncoder().encode(xml).byteLength > MAX_DOCX_XML_BYTES) {
+    return { records: [], errors: ["Nội dung Word vượt quá giới hạn xử lý 8 MB."], totalRows: 0 };
+  }
+  if (/<!\s*(DOCTYPE|ENTITY)/i.test(xml)) {
+    return { records: [], errors: ["Tệp Word chứa khai báo XML không được hỗ trợ."], totalRows: 0 };
+  }
+
+  const tables = [...xml.matchAll(/<w:tbl\b[^>]*>([\s\S]*?)<\/w:tbl>/g)];
+  if (!tables.length) {
+    return { records: [], errors: ["Tệp Word cần có bảng dữ liệu với hàng đầu tiên là tiêu đề cột."], totalRows: 0 };
+  }
+
+  let headerError = "";
+  for (const table of tables) {
+    const rows: string[][] = [];
+    for (const row of table[1].matchAll(/<w:tr\b[^>]*>([\s\S]*?)<\/w:tr>/g)) {
+      const cells = [...row[1].matchAll(/<w:tc\b[^>]*>([\s\S]*?)<\/w:tc>/g)].map((cell) => {
+        const paragraphs = [...cell[1].matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)];
+        const text = paragraphs.map((paragraph) => [...paragraph[1].matchAll(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g)]
+          .map((part) => decodeXml(part[1])).join("")).join(" ");
+        return text.replace(/\s+/g, " ").trim();
+      });
+      if (cells.length) rows.push(cells);
+      if (rows.length > MAX_ROWS + 1) {
+        return { records: [], errors: ["Vượt quá giới hạn tối đa 500 dòng dữ liệu mỗi lần nhập."], totalRows: 0 };
+      }
+    }
+    if (rows.length < 2) continue;
+    const result = await parseRows(rows, fields, modelName);
+    if (result.errors.some((error) => error.includes("Không nhận diện được tiêu đề cột"))) {
+      headerError = result.errors[0];
+      continue;
+    }
+    return result;
+  }
+  return {
+    records: [],
+    errors: [headerError || "Không tìm thấy bảng Word có tiêu đề và ít nhất một hàng dữ liệu."],
+    totalRows: 0,
+  };
+}
+
 export async function parseMultiSourceImport(
   fileName: string,
   bytes: ArrayBuffer,
@@ -164,12 +224,12 @@ export async function parseMultiSourceImport(
   modelName: string
 ): Promise<ParsedImportResult> {
   const ext = fileName.split(".").pop()?.toLowerCase() ?? "";
-  if (!["xlsx", "csv", "tsv", "txt", "json", "xml"].includes(ext)) {
+  if (!["xlsx", "csv", "tsv", "txt", "json", "xml", "docx"].includes(ext)) {
     return {
       records: [],
       errors: [ext === "xls"
         ? "Tệp .xls đời cũ chưa hỗ trợ. Hãy mở bằng Excel và lưu lại dưới dạng .xlsx."
-        : `Định dạng .${ext || "không rõ"} chưa hỗ trợ. Dùng XLSX, CSV, TSV, TXT, JSON hoặc XML.`],
+        : `Định dạng .${ext || "không rõ"} chưa hỗ trợ. Dùng XLSX, CSV, TSV, TXT, JSON, XML hoặc DOCX.`],
       totalRows: 0,
     };
   }
@@ -177,6 +237,14 @@ export async function parseMultiSourceImport(
     return { records: [], errors: ["Tệp rỗng hoặc vượt quá giới hạn 5 MB."], totalRows: 0 };
   }
   if (ext === "xlsx") return parseWorkbookImport(bytes, fields, modelName);
+  if (ext === "docx") {
+    try {
+      return await parseWordDocument(bytes, fields, modelName);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Không thể đọc tệp Word.";
+      return { records: [], errors: [`Tệp Word không hợp lệ hoặc bị hỏng: ${message}`], totalRows: 0 };
+    }
+  }
 
   try {
     const text = decodeText(bytes);

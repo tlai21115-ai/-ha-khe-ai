@@ -16,8 +16,8 @@ export function ExcelImportPanel({ moduleKey }: { moduleKey: string }) {
       <summary>Nhập dữ liệu từ nhiều loại tệp</summary>
       <div className="excel-import-inner">
         <p className="muted">
-          Hỗ trợ XLSX, CSV, TSV, TXT, JSON và XML. Chọn tối đa 5 tệp, 500 dòng, tổng 4 MB mỗi lượt (tối đa 4 MB mỗi tệp).
-          Tệp Excel .xls đời cũ cần lưu lại thành .xlsx trước khi nhập.
+          Hỗ trợ XLSX, CSV, TSV, TXT, JSON, XML và Word (.docx). Chọn tối đa 5 tệp, 500 dòng, tổng 4 MB mỗi lượt (tối đa 4 MB mỗi tệp).
+          Tệp .xls đời cũ cần lưu lại thành .xlsx; tệp Word .doc đời cũ cần lưu lại thành .docx.
         </p>
         <div className="toolbar-row" style={{ marginBottom: 10 }}>
           <a
@@ -35,7 +35,7 @@ export function ExcelImportPanel({ moduleKey }: { moduleKey: string }) {
             <input
               name="excelFile"
               type="file"
-              accept=".xlsx,.csv,.tsv,.txt,.json,.xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain,application/json,application/xml,text/xml"
+              accept=".xlsx,.csv,.tsv,.txt,.json,.xml,.docx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/csv,text/plain,application/json,application/xml,text/xml"
               multiple
               required
             />
@@ -52,7 +52,7 @@ export function ExcelImportPanel({ moduleKey }: { moduleKey: string }) {
 
           <div className="toolbar-row">
             <button type="submit" name="mode" value="preview" className="btn secondary" disabled={pending}>
-              {pending ? "Đang kiểm tra..." : "Kiểm tra tệp Excel"}
+              {pending ? "Đang kiểm tra..." : "Kiểm tra tệp"}
             </button>
             <button type="submit" name="mode" value="import" className="btn" disabled={pending || !confirmed}>
               {pending ? "Đang nhập..." : "Nhập vào hệ thống"}

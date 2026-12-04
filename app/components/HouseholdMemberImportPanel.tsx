@@ -19,8 +19,8 @@ export function HouseholdMemberImportPanel({ householdId }: { householdId: strin
       <summary>Nhập thành viên từ nhiều loại tệp</summary>
       <div className="excel-import-inner">
         <p className="muted">
-          Tệp được kiểm tra và lưu vào hộ đang mở. Hỗ trợ XLSX, CSV, TSV, TXT, JSON, XML;
-          tối đa 5 tệp, 500 dòng và tổng 4 MB mỗi lượt (tối đa 4 MB mỗi tệp). Tệp .xls cần lưu lại thành .xlsx.
+          Tệp được kiểm tra và lưu vào hộ đang mở. Hỗ trợ XLSX, CSV, TSV, TXT, JSON, XML và Word (.docx);
+          tối đa 5 tệp, 500 dòng và tổng 4 MB mỗi lượt (tối đa 4 MB mỗi tệp). Tệp .xls cần lưu lại thành .xlsx; tệp .doc cần lưu lại thành .docx.
         </p>
         <form action={formAction} className="backup-form">
           <label className="field">
@@ -28,7 +28,7 @@ export function HouseholdMemberImportPanel({ householdId }: { householdId: strin
             <input
               name="excelFile"
               type="file"
-              accept=".xlsx,.csv,.tsv,.txt,.json,.xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain,application/json,application/xml,text/xml"
+              accept=".xlsx,.csv,.tsv,.txt,.json,.xml,.docx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/csv,text/plain,application/json,application/xml,text/xml"
               multiple
               required
             />
