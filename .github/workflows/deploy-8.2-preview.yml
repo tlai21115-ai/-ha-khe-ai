@@ -1,0 +1,52 @@
+name: Deploy HÀ KHÊ AI 8.2 test preview
+on:
+  push:
+    branches:
+      - develop-v8.1-smart-import
+    paths:
+      - public/ha-khe-ai-8.2-test.html
+      - .github/workflows/deploy-8.2-preview.yml
+permissions:
+  contents: read
+concurrency:
+  group: hakhe-8-2-test-preview
+  cancel-in-progress: true
+jobs:
+  deploy-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Netlify CLI
+        run: npm install --global netlify-cli@23
+      - name: Prepare isolated preview folder
+        run: |
+          set -eu
+          mkdir -p .netlify-8-2-preview
+          cp public/ha-khe-ai-8.2-test.html .netlify-8-2-preview/index.html
+      - name: Verify existing Netlify site
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          set -eu
+          test -n "$NETLIFY_AUTH_TOKEN"
+          test -n "$NETLIFY_SITE_ID"
+          curl --silent --show-error --fail --max-time 30 \
+            -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
+            "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID" \
+            | jq -e '.name == "quanlyhakhe"' >/dev/null
+      - name: Publish draft preview (not production)
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          netlify deploy \
+            --dir=.netlify-8-2-preview \
+            --no-build \
+            --message="HÀ KHÊ AI 8.2 test preview"

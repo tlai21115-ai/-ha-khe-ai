@@ -13,8 +13,12 @@ export function ExcelImportPanel({ moduleKey }: { moduleKey: string }) {
 
   return (
     <details className="excel-import-box">
-      <summary>Nhập dữ liệu hàng loạt từ Excel (.xlsx)</summary>
+      <summary>Nhập dữ liệu từ nhiều loại tệp</summary>
       <div className="excel-import-inner">
+        <p className="muted">
+          Hỗ trợ XLSX, CSV, TSV, TXT, JSON và XML. Chọn tối đa 5 tệp, 500 dòng, tổng 4 MB mỗi lượt (tối đa 4 MB mỗi tệp).
+          Tệp Excel .xls đời cũ cần lưu lại thành .xlsx trước khi nhập.
+        </p>
         <div className="toolbar-row" style={{ marginBottom: 10 }}>
           <a
             className="btn secondary"
@@ -22,16 +26,17 @@ export function ExcelImportPanel({ moduleKey }: { moduleKey: string }) {
           >
             Tải tệp Mẫu Excel (.xlsx)
           </a>
-          <span className="pill">Tối đa 500 dòng / lượt · Kiểm tra trước khi lưu</span>
+          <span className="pill">Kiểm tra trước khi lưu · Tệp được kiểm tra trên máy chủ hệ thống, không gửi cho dịch vụ AI</span>
         </div>
 
         <form action={formAction} className="backup-form">
           <label className="field">
-            Chọn tệp Excel (.xlsx)
+            Chọn tệp dữ liệu (có thể chọn nhiều)
             <input
               name="excelFile"
               type="file"
-              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              accept=".xlsx,.csv,.tsv,.txt,.json,.xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain,application/json,application/xml,text/xml"
+              multiple
               required
             />
           </label>
