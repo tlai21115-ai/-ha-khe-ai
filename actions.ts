@@ -279,7 +279,7 @@ export async function importHouseholdMembersAction(
 
     const existing = await prisma.resident.findMany({
       where: { householdId },
-      select: { fullName: true, birthDate: true, relationship: true },
+      select: { fullName: true, birthDate: true, gender: true, relationship: true },
     });
     const seen = new Set(existing.map((record) => householdMemberKey(record)));
     const uniqueRecords: Record<string, unknown>[] = [];
