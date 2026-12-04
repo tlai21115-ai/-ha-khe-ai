@@ -50,12 +50,26 @@ export async function makeTemplateWorkbook(title: string, fields: readonly Field
 function normalizeHeader(value: string): string {
   return value
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\\u0300-\\u036f]/g, "")
     .toLowerCase()
     .replace(/đ/g, "d")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
+
+const HEADER_ALIASES: Record<string, string[]> = {
+  fullName: ["Họ tên", "Họ tên nhân khẩu", "Họ tên công dân", "Tên công dân"],
+  headName: ["Họ tên chủ hộ", "Tên chủ hộ", "Chủ hộ gia đình"],
+  householdNo: ["Số hộ", "Mã số hộ"],
+  birthDate: ["Ngày sinh", "Ngày tháng năm sinh"],
+  birthYear: ["Năm sinh"],
+  gender: ["Giới tính"],
+  relationship: ["Quan hệ", "Quan hệ với chủ hộ"],
+  address: ["Địa chỉ cũ", "Địa chỉ thường trú", "Nơi ở"],
+  area: ["Thôn", "Địa bàn", "Xóm"],
+  phone: ["Số điện thoại", "SĐT", "Điện thoại liên hệ"],
+  reviewYear: ["Năm tuyển quân"],
+};
 
 function unwrapCellValue(raw: ExcelJS.CellValue): unknown {
   if (raw == null) return null;
@@ -126,8 +140,9 @@ export async function parseWorkbookImport(
     const rawHeader = String(unwrapCellValue(cell.value) ?? "").trim();
     if (!rawHeader) return;
     const norm = normalizeHeader(rawHeader);
-    const matched = fields.find(
-      (f) => normalizeHeader(f.label) === norm || normalizeHeader(f.key) === norm
+    const matched = fields.find((field) =>
+      [field.label, field.key, ...(HEADER_ALIASES[field.key] ?? [])]
+        .some((header) => normalizeHeader(header) === norm)
     );
     if (matched) colToField.set(colNumber, matched);
   });
@@ -136,7 +151,7 @@ export async function parseWorkbookImport(
     return {
       records: [],
       errors: [
-        "Không nhận diện được tiêu đề cột nào ở dòng 1. Hãy tải tệp Mẫu Excel (.xlsx) để đúng tên cột.",
+        "Không nhận diện được tiêu đề cột ở dòng 1. Kiểm tra tên cột hoặc tải tệp mẫu Excel (.xlsx).",
       ],
       totalRows: 0,
     };
