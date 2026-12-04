@@ -140,8 +140,9 @@ export function AiOrb3D() {
       targetTiltY = 0;
     };
 
+    const isEco = () => document.documentElement.dataset.eco === "on";
     const tick = (t: number) => {
-      if (!visible || document.hidden) return;
+      if (!visible || document.hidden || isEco()) return;
       angleY += 0.011 + targetTiltY * 0.025;
       angleX += (0.25 + targetTiltX - angleX) * 0.06;
       draw(t);
@@ -149,6 +150,10 @@ export function AiOrb3D() {
     };
 
     const start = () => {
+      if (isEco()) {
+        draw(0);
+        return;
+      }
       if (!rafId && visible && !document.hidden) {
         rafId = window.requestAnimationFrame(tick);
       }
@@ -171,10 +176,11 @@ export function AiOrb3D() {
     observer.observe(host);
 
     const onVis = () => {
-      if (document.hidden) stop();
+      if (document.hidden || isEco()) stop();
       else start();
     };
     document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("hakhe-smart-ui-change", onVis);
     host.addEventListener("pointermove", onMove);
     host.addEventListener("pointerleave", onLeave);
 
@@ -184,6 +190,7 @@ export function AiOrb3D() {
       stop();
       observer.disconnect();
       document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("hakhe-smart-ui-change", onVis);
       host.removeEventListener("pointermove", onMove);
       host.removeEventListener("pointerleave", onLeave);
     };

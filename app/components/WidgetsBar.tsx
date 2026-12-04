@@ -10,9 +10,11 @@ type WeatherState = {
   code: number | null;
   updatedAt: string;
   offline: boolean;
+  placeLabel?: string;
 };
 
-const WEATHER_CACHE_KEY = "hakhe-weather-cache-v1";
+const WEATHER_CACHE_KEY = "hakhe-weather-cache-v2";
+const DEFAULT_COORDS = { lat: 21.0285, lon: 105.8542, label: "Bắc Đồng Quan" };
 
 function weatherLabel(code: number | null): { text: string; icon: string } {
   if (code === null) return { text: "Chế độ ngoại tuyến", icon: "☁" };
@@ -93,54 +95,79 @@ export function WidgetsBar() {
     return () => clearInterval(timer);
   }, []);
 
-  const loadWeather = useCallback(async (force = false) => {
-    if (!force) {
-      try {
-        const cached = localStorage.getItem(WEATHER_CACHE_KEY);
-        if (cached) {
-          const parsed = JSON.parse(cached) as WeatherState & { ts: number };
-          if (Date.now() - parsed.ts < 15 * 60 * 1000) {
-            setWeather(parsed);
-            return;
+  const loadWeather = useCallback(
+    async (force = false, coords = DEFAULT_COORDS) => {
+      if (!force) {
+        try {
+          const cached = localStorage.getItem(WEATHER_CACHE_KEY);
+          if (cached) {
+            const parsed = JSON.parse(cached) as WeatherState & { ts: number };
+            if (Date.now() - parsed.ts < 15 * 60 * 1000) {
+              setWeather(parsed);
+              return;
+            }
           }
-        }
-      } catch {}
-    }
+        } catch {}
+      }
 
-    setLoadingWeather(true);
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
-    try {
-      const res = await fetch(
-        "https://api.open-meteo.com/v1/forecast?latitude=21.0285&longitude=105.8542&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=Asia%2FHo_Chi_Minh",
-        { signal: controller.signal }
-      );
-      if (!res.ok) throw new Error("Weather HTTP " + res.status);
-      const data = await res.json();
-      const cur = data?.current;
-      const next: WeatherState = {
-        temp: typeof cur?.temperature_2m === "number" ? Math.round(cur.temperature_2m) : null,
-        wind: typeof cur?.wind_speed_10m === "number" ? Math.round(cur.wind_speed_10m) : null,
-        humidity: typeof cur?.relative_humidity_2m === "number" ? Math.round(cur.relative_humidity_2m) : null,
-        code: typeof cur?.weather_code === "number" ? cur.weather_code : null,
-        updatedAt: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
-        offline: false,
-      };
-      setWeather(next);
+      setLoadingWeather(true);
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
       try {
-        localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ ...next, ts: Date.now() }));
-      } catch {}
-    } catch {
-      setWeather((prev) => ({
-        ...prev,
-        offline: true,
-        updatedAt: prev.updatedAt || "Ngoại tuyến",
-      }));
-    } finally {
-      clearTimeout(timeout);
-      setLoadingWeather(false);
+        const res = await fetch(
+          `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat.toFixed(4)}&longitude=${coords.lon.toFixed(4)}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=Asia%2FHo_Chi_Minh`,
+          { signal: controller.signal }
+        );
+        if (!res.ok) throw new Error("Weather HTTP " + res.status);
+        const data = await res.json();
+        const cur = data?.current;
+        const next: WeatherState = {
+          temp: typeof cur?.temperature_2m === "number" ? Math.round(cur.temperature_2m) : null,
+          wind: typeof cur?.wind_speed_10m === "number" ? Math.round(cur.wind_speed_10m) : null,
+          humidity: typeof cur?.relative_humidity_2m === "number" ? Math.round(cur.relative_humidity_2m) : null,
+          code: typeof cur?.weather_code === "number" ? cur.weather_code : null,
+          updatedAt: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
+          offline: false,
+          placeLabel: coords.label,
+        };
+        setWeather(next);
+        try {
+          localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ ...next, ts: Date.now() }));
+        } catch {}
+      } catch {
+        setWeather((prev) => ({
+          ...prev,
+          offline: true,
+          updatedAt: prev.updatedAt || "Ngoại tuyến",
+        }));
+      } finally {
+        clearTimeout(timeout);
+        setLoadingWeather(false);
+      }
+    },
+    []
+  );
+
+  const loadGpsWeather = useCallback(() => {
+    if (!navigator.geolocation) {
+      loadWeather(true, DEFAULT_COORDS);
+      return;
     }
-  }, []);
+    setLoadingWeather(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        loadWeather(true, {
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          label: "Vị trí GPS hiện tại",
+        });
+      },
+      () => {
+        loadWeather(true, DEFAULT_COORDS);
+      },
+      { timeout: 6000, maximumAge: 10 * 60 * 1000 }
+    );
+  }, [loadWeather]);
 
   useEffect(() => {
     loadWeather(false);
@@ -183,15 +210,26 @@ export function WidgetsBar() {
       <article className="widget-card cc-widget">
         <div className="widget-head">
           <span className="widget-eyebrow">THỜI TIẾT · HÀ KHÊ</span>
-          <button
-            type="button"
-            className="widget-refresh"
-            onClick={() => loadWeather(true)}
-            disabled={loadingWeather}
-            title="Cập nhật thời tiết miễn phí (Open-Meteo)"
-          >
-            {loadingWeather ? "Đang tải…" : "↻ Cập nhật"}
-          </button>
+          <div className="widget-actions-inline">
+            <button
+              type="button"
+              className="widget-refresh"
+              onClick={loadGpsWeather}
+              disabled={loadingWeather}
+              title="Cập nhật thời tiết theo vị trí GPS hiện tại (Safari + GPS)"
+            >
+              GPS
+            </button>
+            <button
+              type="button"
+              className="widget-refresh"
+              onClick={() => loadWeather(true)}
+              disabled={loadingWeather}
+              title="Cập nhật thời tiết miễn phí (Open-Meteo)"
+            >
+              {loadingWeather ? "Đang tải…" : "↻ Cập nhật"}
+            </button>
+          </div>
         </div>
         <div className="weather-main" aria-live="polite">
           <span className="weather-icon" aria-hidden="true">
@@ -205,7 +243,7 @@ export function WidgetsBar() {
         <div className="widget-sub num-tabular">
           {weather.offline && weather.temp === null
             ? "Không có kết nối tới Open-Meteo (không ảnh hưởng dữ liệu nội bộ)."
-            : `Bắc Đồng Quan · Ẩm ${weather.humidity ?? "—"}% · Gió ${weather.wind ?? "—"} km/h${weather.updatedAt ? ` · ${weather.updatedAt}` : ""}`}
+            : `${weather.placeLabel || "Bắc Đồng Quan"} · Ẩm ${weather.humidity ?? "—"}% · Gió ${weather.wind ?? "—"} km/h${weather.updatedAt ? ` · ${weather.updatedAt}` : ""}`}
         </div>
       </article>
     </section>

@@ -63,18 +63,23 @@ export default async function LoginPage({
   }
 
   return (
-    <main className="login">
-      <div className="loginbox card">
-        <div className="sectionhead" style={{ marginBottom: 8 }}>
-          <span className="pill">3.0 PROFESSIONAL</span>
+    <main className="login login-smart">
+      <div className="loginbox card glass-panel">
+        <div className="sectionhead" style={{ marginBottom: 10 }}>
+          <span className="pill" translate="no">HÀ KHÊ AI 8.0 · SMART OS</span>
           <ThemeToggle />
         </div>
-        <h1 className="heading" style={{ marginBottom: 4 }}>
-          HÀ KHÊ AI
-        </h1>
-        <p className="muted" style={{ marginTop: 0, marginBottom: 18 }}>
-          Đăng nhập trung tâm quản lý tổng hợp thôn Hà Khê
-        </p>
+        <div className="login-brand-row">
+          <img src="/hakhe-icon.svg" alt="" width={46} height={46} aria-hidden="true" className="login-emblem" />
+          <div>
+            <h1 className="heading" style={{ margin: 0 }} translate="no">
+              HÀ KHÊ AI
+            </h1>
+            <p className="muted" style={{ margin: "2px 0 0", fontSize: 13 }}>
+              Hệ sinh thái quản lý thôn thông minh · Hà Khê – Bắc Đồng Quan
+            </p>
+          </div>
+        </div>
 
         {reset === "1" && (
           <div role="status" className="status-box ok" style={{ marginBottom: 14 }}>
@@ -97,15 +102,30 @@ export default async function LoginPage({
           </div>
         )}
 
-        <form action={submit} style={{ display: "grid", gap: 14 }}>
+        <form action={submit} style={{ display: "grid", gap: 14, marginTop: 18 }}>
           <label className="field">
-            Email
-            <input name="email" type="email" autoComplete="username" required maxLength={254} />
+            Email quản trị
+            <input
+              name="email"
+              type="email"
+              autoComplete="username"
+              spellCheck={false}
+              placeholder="name@example.com…"
+              required
+              maxLength={254}
+            />
           </label>
           <div>
             <label className="field">
               Mật khẩu
-              <input name="password" type="password" autoComplete="current-password" required maxLength={128} />
+              <input
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="Nhập mật khẩu…"
+                required
+                maxLength={128}
+              />
             </label>
             <div className="forgot-row">
               <Link href="/forgot-password" className="forgot-link">
@@ -113,10 +133,18 @@ export default async function LoginPage({
               </Link>
             </div>
           </div>
-          <button className="btn" type="submit" style={{ minHeight: 44 }}>
-            Đăng nhập
+          <button className="btn" type="submit" style={{ minHeight: 46 }}>
+            Đăng nhập hệ thống
           </button>
         </form>
+
+        <div className="login-security-foot">
+          <span>Phiên mã hóa HttpOnly</span>
+          <span>·</span>
+          <span>Phân quyền tối thiểu</span>
+          <span>·</span>
+          <span>iPhone · iPad · PC</span>
+        </div>
       </div>
     </main>
   );

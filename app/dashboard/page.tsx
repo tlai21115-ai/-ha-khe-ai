@@ -9,6 +9,7 @@ import { BentoInsights } from "@/app/components/BentoInsights";
 import { CommandCenterMotion } from "@/app/components/CommandCenterMotion";
 import { AppGroupsShowcase } from "@/app/components/AppGroupsShowcase";
 import { AiOrb3D } from "@/app/components/AiOrb3D";
+import { SmartGreeting } from "@/app/components/SmartGreeting";
 
 function birthDate(query: string) {
   const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(query);
@@ -201,7 +202,7 @@ export default async function Dashboard({
           <AiOrb3D />
           <div className="hero-title-block">
             <h1>Hệ sinh thái quản lý thôn Hà Khê</h1>
-            <p className="hero-tagline">Tinh gọn · Chính xác · Hiện đại · An toàn</p>
+            <SmartGreeting />
           </div>
         </div>
 

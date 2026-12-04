@@ -17,7 +17,7 @@ export const viewport: Viewport = {
   themeColor: "#123c30",
 };
 
-const themeScript = `try{var m=localStorage.getItem('hakhe-theme')||'auto';var t=m==='auto'?(window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):m;document.documentElement.dataset.theme=t;document.documentElement.dataset.themeMode=m;}catch(e){}`;
+const themeScript = `try{var m=localStorage.getItem('hakhe-theme')||'auto';var t=m==='auto'?(window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):m;document.documentElement.dataset.theme=t;document.documentElement.dataset.themeMode=m;var ts=localStorage.getItem('hakhe-text-scale');if(ts==='lg')document.documentElement.dataset.textScale='lg';var ec=localStorage.getItem('hakhe-eco');if(ec==='on')document.documentElement.dataset.eco='on';}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

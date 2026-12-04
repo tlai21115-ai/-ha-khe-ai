@@ -2,7 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { signOut } from "@/actions";
-import { ThemeToggle } from "@/app/components/ThemeToggle";
+import { SmartDesignControls } from "@/app/components/SmartDesignControls";
+import { SmartCommandPalette } from "@/app/components/SmartCommandPalette";
+import { SmartNotificationBell } from "@/app/components/SmartNotificationBell";
 import { MobileBottomNav, SidebarNav } from "@/app/components/SidebarNav";
 
 const groups: [string, [string, string, string][]][] = [
@@ -62,7 +64,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <span className="topbar-title">Smart Command Center</span>
           </div>
           <div className="topbar-actions">
-            <ThemeToggle />
+            <SmartCommandPalette />
+            <SmartNotificationBell role={user.role} />
+            <SmartDesignControls />
             <span className="user-pill">
               {user.displayName} · {user.role}
             </span>
