@@ -50,7 +50,7 @@ export async function makeTemplateWorkbook(title: string, fields: readonly Field
 function normalizeHeader(value: string): string {
   return value
     .normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/đ/g, "d")
     .replace(/[^a-z0-9]+/g, " ")
