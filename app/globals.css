@@ -1959,3 +1959,394 @@ textarea:focus-visible {
     font-size: 10px;
   }
 }
+
+/* ==========================================================================
+   SMART INTERFACE 8.0 · Command Palette (⌘K), Smart Design, Eco & Notifications
+   ========================================================================== */
+:root[data-text-scale="lg"] {
+  font-size: 112%;
+}
+
+:root[data-eco="on"] *,
+:root[data-eco="on"] *::before,
+:root[data-eco="on"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+:root[data-eco="on"] .card,
+:root[data-eco="on"] .widget-card,
+:root[data-eco="on"] .glass-panel,
+:root[data-eco="on"] .topbar,
+:root[data-eco="on"] .mobile-bottom-nav,
+:root[data-eco="on"] .quick-glass-tile {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--surface) !important;
+}
+
+.widget-actions-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Command Palette Trigger & Modal */
+.cmd-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+  touch-action: manipulation;
+}
+
+.cmd-trigger-btn:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.cmd-kbd {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.cmd-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(6, 15, 24, 0.56);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: start center;
+  padding: min(12vh, 88px) 16px 24px;
+  overscroll-behavior: contain;
+}
+
+.cmd-modal {
+  width: min(600px, 100%);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.95);
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme="dark"] .cmd-modal,
+:root[data-theme="dark"] .smart-popover {
+  background: rgba(11, 23, 35, 0.95);
+}
+
+.cmd-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.cmd-input-row input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  outline: none;
+}
+
+.cmd-voice-btn,
+.cmd-close-btn {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.cmd-voice-btn.is-listening {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+}
+
+.cmd-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  max-height: min(52vh, 380px);
+  overflow-y: auto;
+  display: grid;
+  gap: 4px;
+}
+
+.cmd-item {
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.cmd-item.is-active,
+.cmd-item:hover {
+  background: var(--surface-2);
+  border-color: var(--accent);
+}
+
+.cmd-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cmd-item-main strong {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.cmd-item-main span {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmd-item-tag {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.cmd-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  font-size: 11.5px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+/* Smart Design & Notification Popovers */
+.smart-popover-wrap {
+  position: relative;
+}
+
+.smart-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 11px;
+  min-height: 38px;
+}
+
+.smart-icon-btn.is-accent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.notif-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.4);
+}
+
+.smart-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 80;
+  width: min(330px, calc(100vw - 24px));
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.95);
+  display: grid;
+  gap: 12px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.24);
+}
+
+.smart-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.smart-pop-group {
+  display: grid;
+  gap: 6px;
+}
+
+.smart-pop-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.smart-popover .theme-segmented {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+}
+
+.notif-mark-btn {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.notif-list li a {
+  display: block;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  transition: border-color 0.15s ease;
+}
+
+.notif-list li a:hover {
+  border-color: var(--accent);
+}
+
+.notif-list li.is-read {
+  opacity: 0.72;
+}
+
+.notif-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.notif-item-head strong {
+  font-size: 13px;
+}
+
+.notif-list li p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* Smart Login 8.0 */
+.login-smart {
+  background:
+    linear-gradient(150deg, rgba(10, 34, 28, 0.72), rgba(14, 52, 72, 0.68)),
+    url("/village.webp") center / cover no-repeat;
+}
+
+.login-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.login-emblem {
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+  flex-shrink: 0;
+}
+
+.login-security-foot {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+@media (max-width: 900px) {
+  .cmd-trigger-text,
+  .cmd-kbd,
+  .smart-btn-label {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .smart-popover {
+    position: fixed;
+    top: 60px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+}
