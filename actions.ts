@@ -187,7 +187,7 @@ const householdMemberImportFields = [
 function normalizePersonKey(value: unknown) {
   return String(value ?? "")
     .normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/đ/g, "d")
     .replace(/Đ/g, "D")
     .toLowerCase()
@@ -232,10 +232,10 @@ export async function importHouseholdMembersAction(
       return { ok: false, mode, message: `Mỗi lượt chỉ chọn tối đa ${MAX_IMPORT_FILES} tệp.` };
     }
     if (files.some((file) => file.size > MAX_IMPORT_FILE_BYTES)) {
-      return { ok: false, mode, message: "Mỗi tệp không được vượt quá 5 MB." };
+      return { ok: false, mode, message: "Mỗi tệp không được vượt quá 4 MB." };
     }
     if (files.reduce((sum, file) => sum + file.size, 0) > MAX_IMPORT_TOTAL_BYTES) {
-      return { ok: false, mode, message: "Tổng dung lượng các tệp không được vượt quá 15 MB." };
+      return { ok: false, mode, message: "Tổng dung lượng các tệp không được vượt quá 4 MB." };
     }
 
     const records: Record<string, unknown>[] = [];
