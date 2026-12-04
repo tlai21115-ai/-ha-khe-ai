@@ -50,7 +50,7 @@ Trang thử nghiệm được đặt tại `/ha-khe-ai-8.2-test.html` để mở
 
 ## Nhập dữ liệu nhiều định dạng
 
-- Hỗ trợ XLSX, CSV, TSV, TXT, JSON và XML; có thể chọn tối đa 5 tệp trong một lượt (500 dòng, tổng 15 MB).
+- Hỗ trợ XLSX, CSV, TSV, TXT, JSON và XML; có thể chọn tối đa 5 tệp trong một lượt (500 dòng, tổng 4 MB).
 - Cột được nhận diện theo tên trường hoặc các tiêu đề phổ biến tiếng Việt. Tệp .xls đời cũ cần lưu lại thành .xlsx.
 - Nút **Kiểm tra tệp** chỉ đọc và báo lỗi/trùng lặp; dữ liệu chỉ được ghi sau khi người dùng xác nhận và chọn **Nhập vào hệ thống**.
 - Các bản ghi nhập qua phân hệ dùng cùng tài khoản, quyền ADMIN/EDITOR, cơ sở dữ liệu và nhật ký của ứng dụng. Trong chi tiết từng hộ, thành viên được gắn trực tiếp vào hộ đang mở.
