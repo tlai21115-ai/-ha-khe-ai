@@ -153,10 +153,7 @@ async function parseRows(
     sheet.addRow(Array.isArray(row) ? row : headers.map((key) => cellText((row as Record<string, unknown>)[key])));
   }
   const buffer = await workbook.xlsx.writeBuffer();
-  const arrayBuffer = buffer.buffer.slice(
-    buffer.byteOffset,
-    buffer.byteOffset + buffer.byteLength
-  ) as ArrayBuffer;
+  const arrayBuffer = (buffer as unknown as Uint8Array).slice().buffer as ArrayBuffer;
   return parseWorkbookImport(arrayBuffer, fields, modelName);
 }
 
