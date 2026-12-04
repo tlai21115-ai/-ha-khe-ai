@@ -16,7 +16,7 @@ export function ExcelImportPanel({ moduleKey }: { moduleKey: string }) {
       <summary>Nhập dữ liệu từ nhiều loại tệp</summary>
       <div className="excel-import-inner">
         <p className="muted">
-          Hỗ trợ XLSX, CSV, TSV, TXT, JSON và XML. Chọn tối đa 5 tệp, 500 dòng và 15 MB mỗi lượt.
+          Hỗ trợ XLSX, CSV, TSV, TXT, JSON và XML. Chọn tối đa 5 tệp, 500 dòng, tổng 4 MB mỗi lượt (tối đa 4 MB mỗi tệp).
           Tệp Excel .xls đời cũ cần lưu lại thành .xlsx trước khi nhập.
         </p>
         <div className="toolbar-row" style={{ marginBottom: 10 }}>
