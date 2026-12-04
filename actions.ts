@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { logout, requireEditor } from "@/lib/auth";
-import { modules, type ModuleKey } from "@/lib/modules";
+import { modules, type ModuleKey } from "@/lib/modules";\nimport { parseMultiSourceImport } from "@/exports/multi-source-import";
 const allowed = Object.keys(modules) as ModuleKey[];
 function parse(field:any, raw:FormDataEntryValue|null){
  const v=String(raw??"").trim(); if(!v)return null;
@@ -46,8 +46,21 @@ export type ExcelImportResult = {
   message: string;
   validCount?: number;
   importedCount?: number;
+  duplicateCount?: number;
   errors?: string[];
 };
+
+const MAX_IMPORT_FILES = 5;
+const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_IMPORT_TOTAL_BYTES = 15 * 1024 * 1024;
+
+function recordFingerprint(record: Record<string, unknown>) {
+  return JSON.stringify(
+    Object.entries(record)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, value]) => [key, value instanceof Date ? value.toISOString() : value])
+  );
+}
 
 export async function importExcelAction(
   key: string,
@@ -61,36 +74,71 @@ export async function importExcelAction(
       return { ok: false, mode, message: "Phân hệ không hợp lệ." };
     }
     const cfg = modules[key as ModuleKey];
-    const file = formData.get("excelFile");
-    if (!(file instanceof File) || file.size === 0) {
-      return { ok: false, mode, message: "Vui lòng chọn tệp Excel (.xlsx) hợp lệ." };
+    const values = formData.getAll("excelFile");
+    const files = values.filter((value): value is File => value instanceof File && value.size > 0);
+    if (!files.length) {
+      return { ok: false, mode, message: "Vui lòng chọn ít nhất một tệp dữ liệu hợp lệ." };
     }
-    if (file.size > 5 * 1024 * 1024) {
-      return { ok: false, mode, message: "Tệp Excel vượt quá giới hạn 5 MB." };
+    if (files.length > MAX_IMPORT_FILES) {
+      return { ok: false, mode, message: `Mỗi lượt chỉ chọn tối đa ${MAX_IMPORT_FILES} tệp.` };
+    }
+    if (files.some((file) => file.size > MAX_IMPORT_FILE_BYTES)) {
+      return { ok: false, mode, message: "Mỗi tệp không được vượt quá 5 MB." };
+    }
+    if (files.reduce((sum, file) => sum + file.size, 0) > MAX_IMPORT_TOTAL_BYTES) {
+      return { ok: false, mode, message: "Tổng dung lượng các tệp không được vượt quá 15 MB." };
     }
 
-    const { parseWorkbookImport } = await import("@/exports/workbook");
-    const parsed = await parseWorkbookImport(await file.arrayBuffer(), cfg.fields, cfg.model);
+    const records: Record<string, unknown>[] = [];
+    const errors: string[] = [];
+    let totalRows = 0;
 
-    if (parsed.errors.length > 0) {
+    for (const file of files) {
+      const parsed = await parseMultiSourceImport(
+        file.name,
+        await file.arrayBuffer(),
+        cfg.fields,
+        cfg.model
+      );
+      totalRows += parsed.totalRows;
+      records.push(...parsed.records);
+      errors.push(...parsed.errors.map((error) => `${file.name}: ${error}`));
+      if (totalRows > 500) {
+        errors.push("Tổng số dòng dữ liệu trong một lượt nhập không được vượt quá 500.");
+        break;
+      }
+    }
+
+    if (errors.length > 0) {
       return {
         ok: false,
         mode,
-        validCount: parsed.records.length,
-        errors: parsed.errors.slice(0, 12),
-        message: `Phát hiện ${parsed.errors.length} lỗi định dạng (hợp lệ ${parsed.records.length}/${parsed.totalRows} dòng). Vui lòng sửa tệp trước khi nhập.`,
+        validCount: records.length,
+        errors: errors.slice(0, 20),
+        message: `Phát hiện ${errors.length} vấn đề (đọc được ${records.length}/${totalRows} dòng). Hãy sửa tệp rồi kiểm tra lại; chưa có dữ liệu nào được lưu.`,
       };
     }
-    if (parsed.records.length === 0) {
-      return { ok: false, mode, message: "Không có dòng dữ liệu nào trong tệp Excel." };
+    if (records.length === 0) {
+      return { ok: false, mode, message: "Không có dòng dữ liệu hợp lệ trong các tệp đã chọn." };
     }
+
+    const uniqueRecords: Record<string, unknown>[] = [];
+    const seen = new Set<string>();
+    for (const record of records) {
+      const fingerprint = recordFingerprint(record);
+      if (seen.has(fingerprint)) continue;
+      seen.add(fingerprint);
+      uniqueRecords.push(record);
+    }
+    const duplicateCount = records.length - uniqueRecords.length;
 
     if (mode === "preview") {
       return {
         ok: true,
         mode: "preview",
-        validCount: parsed.records.length,
-        message: `Tệp hợp lệ: sẵn sàng nhập ${parsed.records.length} bản ghi vào "${cfg.title}".`,
+        validCount: uniqueRecords.length,
+        duplicateCount,
+        message: `Đã kiểm tra ${files.length} tệp: ${uniqueRecords.length} bản ghi hợp lệ${duplicateCount ? `, bỏ qua ${duplicateCount} dòng trùng hoàn toàn` : ""}. Chưa lưu dữ liệu.`,
       };
     }
 
@@ -98,14 +146,14 @@ export async function importExcelAction(
     await prisma.$transaction(async (tx) => {
       const model = (tx as any)[cfg.model];
       const res = await model.createMany({
-        data: parsed.records,
+        data: uniqueRecords,
         skipDuplicates: true,
       });
-      importedCount = res?.count ?? parsed.records.length;
+      importedCount = res?.count ?? uniqueRecords.length;
       await tx.auditLog.create({
         data: {
           userId: user.id,
-          action: "IMPORT_EXCEL",
+          action: "IMPORT_MULTI_SOURCE",
           entity: cfg.model,
           entityId: `count:${importedCount}`,
         },
@@ -118,10 +166,11 @@ export async function importExcelAction(
       ok: true,
       mode: "import",
       importedCount,
-      message: `Đã nhập thành công ${importedCount} bản ghi vào phân hệ "${cfg.title}".`,
+      duplicateCount,
+      message: `Đã nhập ${importedCount} bản ghi từ ${files.length} tệp vào phân hệ "${cfg.title}"${duplicateCount ? `; đã bỏ qua ${duplicateCount} dòng trùng trong tệp nhập` : ""}.`,
     };
   } catch (error) {
-    const msg = error instanceof Error ? error.message : "Không thể đọc tệp Excel.";
-    return { ok: false, mode, message: `Lỗi xử lý tệp Excel: ${msg}` };
+    const msg = error instanceof Error ? error.message : "Không thể đọc tệp.";
+    return { ok: false, mode, message: `Lỗi xử lý dữ liệu: ${msg}` };
   }
 }
