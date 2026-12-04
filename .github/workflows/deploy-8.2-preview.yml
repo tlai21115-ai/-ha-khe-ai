@@ -48,4 +48,6 @@ jobs:
         run: |
           netlify deploy \
             --dir=.netlify-8-2-preview \
+            --context=deploy-preview \
+            --no-build \
             --message="HÀ KHÊ AI 8.2 test preview"
