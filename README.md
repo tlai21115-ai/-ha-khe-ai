@@ -39,3 +39,10 @@ Bộ mã nguồn nền tảng nâng cấp (MVP kỹ thuật) cho 7 khu vực: t�
 
 ## Netlify
 Giữ nguyên URL Netlify hiện tại. Thay nội dung site bằng source này qua Git deploy hoặc Netlify CLI sau khi kiểm tra staging. Không thể cập nhật site đang live chỉ bằng cách tạo file ZIP; cần quyền truy cập tài khoản Netlify hoặc thao tác deploy từ phía chủ tài khoản.
+
+
+## Trang thử nghiệm nhập liệu 8.2
+
+Trang thử nghiệm được đặt tại `/ha-khe-ai-8.2-test.html` để mở trên bản deploy của nhánh này. Trang hỗ trợ xem trước dữ liệu CSV, TSV, TXT, JSON, XML và Excel; lọc trùng chính xác; rà soát hồ sơ dân cư và tải bản xuất.
+
+**Giới hạn:** đây là bản thử nghiệm chạy riêng trong trình duyệt. Trang không dùng đăng nhập hay cơ sở dữ liệu của ứng dụng, không tự lưu hồ sơ khi đóng và không ghi dữ liệu vào Supabase/PostgreSQL. Chỉ dùng dữ liệu giả lập; không thay thế luồng nhập liệu trên website chính.
