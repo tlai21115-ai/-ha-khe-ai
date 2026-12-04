@@ -3,7 +3,7 @@ import "./globals.css";
 import "./pwa.css";
 
 export const metadata: Metadata = {
-  title: "HÀ KHÊ AI · 3.1 MOTION UI",
+  title: "HÀ KHÊ AI 8.0 · Smart Digital Ecosystem",
   applicationName: "HÀ KHÊ AI",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "HÀ KHÊ AI", statusBarStyle: "default" },

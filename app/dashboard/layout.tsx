@@ -41,22 +41,25 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className="shell">
+      <a href="#main-content" className="skip-link">
+        Chuyển tới nội dung chính
+      </a>
       <aside className="sidebar">
-        <div className="brand">HÀ KHÊ AI</div>
-        <div className="subbrand">TRUNG TÂM ĐIỀU HÀNH THÔN HÀ KHÊ</div>
+        <div className="brand" translate="no">HÀ KHÊ AI</div>
+        <div className="subbrand">HỆ SINH THÁI QUẢN LÝ THÔN THÔNG MINH</div>
         <SidebarNav groups={groups} />
         <Link href="/dashboard/settings" className="sidebar-settings-link">
           <span aria-hidden="true">⚙</span>
-          <span>Bảo mật, sao lưu & cài đặt</span>
+          <span>Bảo mật, sao lưu &amp; cài đặt</span>
         </Link>
-        <div className="sidebar-version">3.1 MOTION UI</div>
+        <div className="sidebar-version" translate="no">8.0 SMART OS</div>
       </aside>
 
       <div className="main">
         <header className="topbar">
           <div className="topbar-left">
-            <span className="topbar-badge">HÀ KHÊ AI 3.1</span>
-            <span className="topbar-title">Không gian quản trị</span>
+            <span className="topbar-badge" translate="no">HÀ KHÊ AI 8.0</span>
+            <span className="topbar-title">Smart Command Center</span>
           </div>
           <div className="topbar-actions">
             <ThemeToggle />
@@ -70,7 +73,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </form>
           </div>
         </header>
-        <main className="content">{children}</main>
+        <main id="main-content" className="content">{children}</main>
       </div>
 
       <MobileBottomNav items={mobileLinks} />

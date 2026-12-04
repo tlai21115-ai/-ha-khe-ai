@@ -8,6 +8,7 @@ import { WidgetsBar } from "@/app/components/WidgetsBar";
 import { BentoInsights } from "@/app/components/BentoInsights";
 import { CommandCenterMotion } from "@/app/components/CommandCenterMotion";
 import { AppGroupsShowcase } from "@/app/components/AppGroupsShowcase";
+import { AiOrb3D } from "@/app/components/AiOrb3D";
 
 function birthDate(query: string) {
   const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(query);
@@ -188,34 +189,33 @@ export default async function Dashboard({
     <CommandCenterMotion>
       <section className="village-hero cc-hero" id="smart-search">
         <div className="hero-top-row">
-          <div className="floating-logo" aria-hidden="true">
-            <img src="/hakhe-icon.svg" alt="" width={34} height={34} />
-            <span>HÀ KHÊ AI · 3.1 MOTION UI</span>
+          <div className="floating-logo" translate="no">
+            <img src="/hakhe-icon.svg" alt="" width={34} height={34} aria-hidden="true" />
+            <span>HÀ KHÊ AI 8.0 · SMART DIGITAL ECOSYSTEM</span>
           </div>
-          <span className="hero-live-pill">
-            {householdCount} hộ · {militaryCount + youthCount + landCount + documentCount} hồ sơ chuyên đề
+          <span className="hero-live-pill num-tabular">
+            Hà Khê · Bắc Đồng Quan · {householdCount} hộ · {militaryCount + youthCount + landCount + documentCount} hồ sơ
           </span>
         </div>
         <div className="hero-center-stage">
-          <Link href="/dashboard/assistant" className="motion-orb" aria-label="Mở Trợ lý AI">
-            <span />
-            <span />
-            <b>AI</b>
-          </Link>
+          <AiOrb3D />
           <div className="hero-title-block">
-            <h1>Trung tâm điều hành thôn Hà Khê</h1>
+            <h1>Hệ sinh thái quản lý thôn Hà Khê</h1>
+            <p className="hero-tagline">Tinh gọn · Chính xác · Hiện đại · An toàn</p>
           </div>
         </div>
 
         <form role="search" action="/dashboard" className="hero-search-form">
-          <label htmlFor="home-query">Tra cứu thông minh & quan hệ gia đình</label>
+          <label htmlFor="home-query">Tra cứu thông minh &amp; quan hệ gia đình</label>
           <div className="hero-search-row">
             <input
               id="home-query"
               name="q"
+              type="search"
+              autoComplete="off"
               defaultValue={query}
               maxLength={100}
-              placeholder="Tên, mã hộ, SĐT hoặc dd/mm/yyyy..."
+              placeholder="Tên, mã hộ, SĐT, dd/mm/yyyy hoặc quan hệ…"
             />
             <button className="btn" type="submit">
               Tìm kiếm
@@ -232,6 +232,42 @@ export default async function Dashboard({
           </Link>
           <Link href="/dashboard?q=04%2F06%2F2001">04/06/2001</Link>
           <Link href="/dashboard?q=X%C3%B3m+1">Xóm 1</Link>
+        </div>
+
+        <div className="hero-pillars" aria-label="5 trụ cột hệ sinh thái Hà Khê AI 8.0">
+          <div className="hero-pillar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <path d="M7 9h10M7 13h6" strokeLinecap="round" />
+            </svg>
+            <span>Quản lý Nghiệp vụ</span>
+          </div>
+          <div className="hero-pillar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M4 19h16M7 15v-4M12 15V7M17 15v-6" strokeLinecap="round" />
+            </svg>
+            <span>Điều hành Thông minh</span>
+          </div>
+          <div className="hero-pillar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <ellipse cx="12" cy="5" rx="8" ry="3" />
+              <path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3" />
+            </svg>
+            <span>Dữ liệu Liên thông</span>
+          </div>
+          <div className="hero-pillar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M12 3l2.2 5.2L19.5 10l-5.3 1.8L12 17l-2.2-5.2L4.5 10l5.3-1.8L12 3z" strokeLinejoin="round" />
+            </svg>
+            <span>AI Hỗ trợ</span>
+          </div>
+          <div className="hero-pillar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <rect x="3" y="4" width="13" height="16" rx="2" />
+              <rect x="16" y="9" width="5" height="11" rx="1.5" />
+            </svg>
+            <span>iPhone · iPad · PC</span>
+          </div>
         </div>
       </section>
 

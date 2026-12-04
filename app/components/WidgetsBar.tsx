@@ -182,7 +182,7 @@ export function WidgetsBar() {
 
       <article className="widget-card cc-widget">
         <div className="widget-head">
-          <span className="widget-eyebrow">THỜI TIẾT KHU VỰC</span>
+          <span className="widget-eyebrow">THỜI TIẾT · HÀ KHÊ</span>
           <button
             type="button"
             className="widget-refresh"
@@ -190,22 +190,22 @@ export function WidgetsBar() {
             disabled={loadingWeather}
             title="Cập nhật thời tiết miễn phí (Open-Meteo)"
           >
-            {loadingWeather ? "..." : "↻ Cập nhật"}
+            {loadingWeather ? "Đang tải…" : "↻ Cập nhật"}
           </button>
         </div>
-        <div className="weather-main">
+        <div className="weather-main" aria-live="polite">
           <span className="weather-icon" aria-hidden="true">
             {wInfo.icon}
           </span>
-          <span className="weather-temp">
+          <span className="weather-temp num-tabular">
             {weather.temp !== null ? `${weather.temp}°C` : "—°C"}
           </span>
           <span className="weather-desc">{wInfo.text}</span>
         </div>
-        <div className="widget-sub">
+        <div className="widget-sub num-tabular">
           {weather.offline && weather.temp === null
             ? "Không có kết nối tới Open-Meteo (không ảnh hưởng dữ liệu nội bộ)."
-            : `Độ ẩm ${weather.humidity ?? "—"}% · Gió ${weather.wind ?? "—"} km/h · Đồng bằng Bắc Bộ`}
+            : `Bắc Đồng Quan · Ẩm ${weather.humidity ?? "—"}% · Gió ${weather.wind ?? "—"} km/h${weather.updatedAt ? ` · ${weather.updatedAt}` : ""}`}
         </div>
       </article>
     </section>
