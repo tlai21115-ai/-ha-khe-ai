@@ -5,6 +5,25 @@ import { parseWorkbookImport, type ParsedImportResult } from "@/exports/workbook
 const MAX_ROWS = 500;
 const MAX_TEXT_BYTES = 5 * 1024 * 1024;
 
+function decodeText(bytes: ArrayBuffer): string {
+  const view = new Uint8Array(bytes);
+  if (view[0] === 0xff && view[1] === 0xfe) {
+    return new TextDecoder("utf-16le").decode(bytes);
+  }
+  if (view[0] === 0xfe && view[1] === 0xff) {
+    return new TextDecoder("utf-16be").decode(bytes);
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    try {
+      return new TextDecoder("windows-1258", { fatal: true }).decode(bytes);
+    } catch {
+      throw new Error("Không đọc được mã hóa tệp. Hãy lưu tệp thành UTF-8 rồi thử lại.");
+    }
+  }
+}
+
 function countOutsideQuotes(line: string, delimiter: string) {
   let count = 0;
   let quoted = false;
@@ -161,7 +180,7 @@ export async function parseMultiSourceImport(
   if (ext === "xlsx") return parseWorkbookImport(bytes, fields, modelName);
 
   try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const text = decodeText(bytes);
     if (ext === "json") {
       return parseRows(objectRows(JSON.parse(text)), fields, modelName);
     }
