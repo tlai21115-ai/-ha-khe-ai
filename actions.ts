@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { logout, requireEditor } from "@/lib/auth";
-import { modules, type ModuleKey } from "@/lib/modules";
+import { modules, type Field, type ModuleKey } from "@/lib/modules";
 import { parseMultiSourceImport } from "@/exports/multi-source-import";\nimport { parseMultiSourceImport } from "@/exports/multi-source-import";
 const allowed = Object.keys(modules) as ModuleKey[];
 function parse(field:any, raw:FormDataEntryValue|null){
@@ -173,5 +173,166 @@ export async function importExcelAction(
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Không thể đọc tệp.";
     return { ok: false, mode, message: `Lỗi xử lý dữ liệu: ${msg}` };
+  }
+}
+
+
+const householdMemberImportFields = [
+  { key: "fullName", label: "Họ và tên", required: true },
+  { key: "birthDate", label: "Ngày sinh", type: "date" },
+  { key: "gender", label: "Giới tính" },
+  { key: "relationship", label: "Quan hệ với chủ hộ" },
+] satisfies readonly Field[];
+
+function normalizePersonKey(value: unknown) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .trim();
+}
+
+function householdMemberKey(record: Record<string, unknown>) {
+  const birthDate = record.birthDate instanceof Date
+    ? record.birthDate.toISOString().slice(0, 10)
+    : "";
+  return [
+    normalizePersonKey(record.fullName),
+    birthDate,
+    normalizePersonKey(record.relationship),
+  ].join("|");
+}
+
+export async function importHouseholdMembersAction(
+  householdId: string,
+  _prev: ExcelImportResult | null,
+  formData: FormData
+): Promise<ExcelImportResult> {
+  const mode = formData.get("mode") === "import" ? "import" : "preview";
+  try {
+    const user = await requireEditor();
+    const household = await prisma.household.findUnique({
+      where: { id: householdId },
+      select: { id: true, headName: true },
+    });
+    if (!household) {
+      return { ok: false, mode, message: "Không tìm thấy hộ gia đình cần nhập." };
+    }
+
+    const files = formData.getAll("excelFile").filter(
+      (value): value is File => value instanceof File && value.size > 0
+    );
+    if (!files.length) {
+      return { ok: false, mode, message: "Vui lòng chọn ít nhất một tệp dữ liệu hợp lệ." };
+    }
+    if (files.length > MAX_IMPORT_FILES) {
+      return { ok: false, mode, message: `Mỗi lượt chỉ chọn tối đa ${MAX_IMPORT_FILES} tệp.` };
+    }
+    if (files.some((file) => file.size > MAX_IMPORT_FILE_BYTES)) {
+      return { ok: false, mode, message: "Mỗi tệp không được vượt quá 5 MB." };
+    }
+    if (files.reduce((sum, file) => sum + file.size, 0) > MAX_IMPORT_TOTAL_BYTES) {
+      return { ok: false, mode, message: "Tổng dung lượng các tệp không được vượt quá 15 MB." };
+    }
+
+    const records: Record<string, unknown>[] = [];
+    const errors: string[] = [];
+    let totalRows = 0;
+    for (const file of files) {
+      const parsed = await parseMultiSourceImport(
+        file.name,
+        await file.arrayBuffer(),
+        householdMemberImportFields,
+        "resident"
+      );
+      totalRows += parsed.totalRows;
+      records.push(...parsed.records);
+      errors.push(...parsed.errors.map((error) => `${file.name}: ${error}`));
+    }
+
+    if (totalRows > 500) errors.push("Tổng số dòng dữ liệu trong một lượt nhập không được vượt quá 500.");
+    for (const [index, record] of records.entries()) {
+      const fullName = String(record.fullName ?? "");
+      const relationship = String(record.relationship ?? "");
+      if (fullName.length > 150) errors.push(`Bản ghi hợp lệ thứ ${index + 1}: họ tên vượt quá 150 ký tự.`);
+      if (relationship.length > 100) errors.push(`Bản ghi hợp lệ thứ ${index + 1}: quan hệ vượt quá 100 ký tự.`);
+      if (record.birthDate instanceof Date && record.birthDate > new Date()) {
+        errors.push(`Bản ghi hợp lệ thứ ${index + 1}: ngày sinh không được ở tương lai.`);
+      }
+    }
+
+    if (errors.length > 0) {
+      return {
+        ok: false,
+        mode,
+        validCount: records.length,
+        errors: errors.slice(0, 20),
+        message: `Có ${errors.length} vấn đề (đọc được ${records.length}/${totalRows} dòng). Đã dừng; chưa có dữ liệu nào được lưu.`,
+      };
+    }
+    if (!records.length) {
+      return { ok: false, mode, message: "Không có bản ghi thành viên hợp lệ trong các tệp đã chọn." };
+    }
+
+    const existing = await prisma.resident.findMany({
+      where: { householdId },
+      select: { fullName: true, birthDate: true, relationship: true },
+    });
+    const seen = new Set(existing.map((record) => householdMemberKey(record)));
+    const uniqueRecords: Record<string, unknown>[] = [];
+    for (const record of records) {
+      const key = householdMemberKey(record);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      uniqueRecords.push(record);
+    }
+    const duplicateCount = records.length - uniqueRecords.length;
+
+    if (mode === "preview") {
+      return {
+        ok: true,
+        mode,
+        validCount: uniqueRecords.length,
+        duplicateCount,
+        message: `Hộ ${household.headName}: ${uniqueRecords.length} thành viên mới sẵn sàng nhập${duplicateCount ? `; bỏ qua ${duplicateCount} bản ghi trùng với tệp hoặc dữ liệu trong hộ` : ""}. Chưa lưu dữ liệu.`,
+      };
+    }
+
+    if (uniqueRecords.length) {
+      await prisma.$transaction(async (tx) => {
+        const created = await tx.resident.createMany({
+          data: uniqueRecords.map((record) => ({
+            householdId,
+            fullName: String(record.fullName),
+            birthDate: record.birthDate instanceof Date ? record.birthDate : null,
+            gender: record.gender == null ? null : String(record.gender),
+            relationship: record.relationship == null ? null : String(record.relationship),
+          })),
+        });
+        await tx.auditLog.create({
+          data: {
+            userId: user.id,
+            action: "IMPORT_MULTI_SOURCE",
+            entity: "resident",
+            entityId: `household:${householdId};count:${created.count}`,
+          },
+        });
+      });
+    }
+
+    revalidatePath("/dashboard");
+    revalidatePath(`/dashboard/households/${householdId}`);
+    return {
+      ok: true,
+      mode,
+      importedCount: uniqueRecords.length,
+      duplicateCount,
+      message: `Đã nhập ${uniqueRecords.length} thành viên vào hộ ${household.headName}${duplicateCount ? `; bỏ qua ${duplicateCount} bản ghi trùng` : ""}.`,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Không thể đọc các tệp.";
+    return { ok: false, mode, message: `Lỗi nhập thành viên: ${message}` };
   }
 }
