@@ -12,7 +12,9 @@ const valid = Object.keys(modules) as ModuleKey[];
 
 function display(v: unknown) {
   if (v === null || v === undefined || v === "") return "—";
-  if (v instanceof Date) return v.toLocaleDateString("vi-VN");
+  if (v instanceof Date) {
+    return Number.isFinite(v.getTime()) ? v.toLocaleDateString("vi-VN", { timeZone: "UTC" }) : "—";
+  }
   return String(v);
 }
 

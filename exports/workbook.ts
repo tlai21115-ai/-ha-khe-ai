@@ -58,17 +58,64 @@ function normalizeHeader(value: string): string {
 }
 
 const HEADER_ALIASES: Record<string, string[]> = {
-  fullName: ["Họ tên", "Họ tên nhân khẩu", "Họ tên công dân", "Tên công dân"],
-  headName: ["Họ tên chủ hộ", "Tên chủ hộ", "Chủ hộ gia đình"],
-  householdNo: ["Số hộ", "Mã số hộ"],
-  birthDate: ["Ngày sinh", "Ngày tháng năm sinh"],
-  birthYear: ["Năm sinh"],
-  gender: ["Giới tính"],
-  relationship: ["Quan hệ", "Quan hệ với chủ hộ"],
-  address: ["Địa chỉ cũ", "Địa chỉ thường trú", "Nơi ở"],
-  area: ["Thôn", "Địa bàn", "Xóm"],
-  phone: ["Số điện thoại", "SĐT", "Điện thoại liên hệ"],
-  reviewYear: ["Năm tuyển quân"],
+  fullName: [
+    "Họ tên",
+    "Họ và tên",
+    "Họ tên nhân khẩu",
+    "Họ tên công dân",
+    "Tên công dân",
+    "Họ tên thành viên",
+    "Thành viên",
+    "Họ và tên thành viên",
+    "Tên",
+  ],
+  headName: [
+    "Chủ hộ",
+    "Họ tên chủ hộ",
+    "Họ và tên chủ hộ",
+    "Tên chủ hộ",
+    "Chủ hộ gia đình",
+    "Họ tên",
+    "Họ và tên",
+  ],
+  householdNo: ["Mã hộ", "Số hộ", "Mã số hộ", "Số sổ hộ khẩu", "Mã hộ gia đình"],
+  birthDate: ["Ngày sinh", "Ngày tháng năm sinh", "NTNS", "Sinh ngày"],
+  birthYear: ["Năm sinh", "SN"],
+  gender: ["Giới tính", "Nam/Nữ", "Phái"],
+  relationship: ["Quan hệ", "Quan hệ với chủ hộ", "QH với chủ hộ", "Mối quan hệ"],
+  address: ["Địa chỉ", "Địa chỉ cũ", "Địa chỉ thường trú", "Nơi ở", "Nơi cư trú"],
+  area: ["Khu vực", "Khu vực / xóm", "Thôn", "Địa bàn", "Xóm", "Thôn / xóm"],
+  phone: ["Điện thoại", "Số điện thoại", "SĐT", "SDT", "Điện thoại liên hệ"],
+  category: ["Diện quản lý", "Đối tượng", "Phân loại"],
+  status: ["Tình trạng", "Tình trạng / kết quả", "Kết quả", "Trạng thái", "Trạng thái xử lý"],
+  reviewYear: ["Năm tuyển quân", "Đợt tuyển quân", "Năm gọi nhập ngũ"],
+  position: ["Chức vụ", "Vai trò"],
+  unionStatus: ["Tình trạng sinh hoạt", "Trạng thái đoàn viên", "Sinh hoạt đoàn"],
+  mapSheetNo: ["Số tờ", "Tờ bản đồ", "Số tờ bản đồ"],
+  parcelNo: ["Số thửa", "Thửa đất", "Số thửa đất"],
+  areaM2: ["Diện tích", "Diện tích (m2)", "Diện tích (m²)", "DT (m2)"],
+  landType: ["Loại đất", "Mục đích sử dụng"],
+  relatedName: ["Người / hộ liên quan", "Chủ sử dụng", "Họ tên chủ đất", "Người liên quan"],
+  location: ["Vị trí", "Vị trí / địa chỉ", "Xứ đồng", "Địa điểm"],
+  documentRef: ["Số hiệu giấy tờ", "Số giấy tờ", "Số sổ đỏ", "GCN"],
+  platform: ["Nền tảng", "Kênh"],
+  name: ["Tên trang / nhóm", "Tên trang", "Tên nhóm"],
+  url: ["Liên kết", "Đường dẫn", "Link"],
+  manager: ["Người phụ trách", "Quản trị viên"],
+  purpose: ["Mục đích"],
+  memberCount: ["Số thành viên", "Thành viên"],
+  plannedAt: ["Thời gian dự kiến", "Ngày đăng", "Lịch đăng"],
+  campaign: ["Chiến dịch"],
+  content: ["Nội dung"],
+  code: ["Số / ký hiệu", "Số hiệu", "Số văn bản", "Ký hiệu"],
+  title: ["Tên văn bản", "Tiêu đề", "Tiêu đề bài đăng", "Tên hồ sơ"],
+  documentType: ["Loại văn bản", "Thể loại"],
+  direction: ["Chiều văn bản", "Đến / Đi", "Phân luồng"],
+  issuedAt: ["Ngày ban hành", "Ngày ký"],
+  receivedAt: ["Ngày nhận", "Ngày đến"],
+  summary: ["Trích yếu", "Tóm tắt", "Nội dung trích yếu"],
+  fileKey: ["Mã tệp lưu trữ", "Mã tệp"],
+  notes: ["Ghi chú", "Chú thích", "Ghi chú thêm"],
 };
 
 function unwrapCellValue(raw: ExcelJS.CellValue): unknown {
@@ -120,13 +167,34 @@ export type ParsedImportResult = {
   records: Record<string, unknown>[];
   errors: string[];
   totalRows: number;
+  matchedHeaders?: string[];
 };
+
+function isLegacyOleBinary(bytes: ArrayBuffer): boolean {
+  const view = new Uint8Array(bytes, 0, Math.min(8, bytes.byteLength));
+  return (
+    view.length >= 4 &&
+    view[0] === 0xd0 &&
+    view[1] === 0xcf &&
+    view[2] === 0x11 &&
+    view[3] === 0xe0
+  );
+}
 
 export async function parseWorkbookImport(
   bytes: ArrayBuffer,
   fields: readonly Field[],
   modelName: string
 ): Promise<ParsedImportResult> {
+  if (isLegacyOleBinary(bytes)) {
+    return {
+      records: [],
+      errors: [
+        "Tệp Excel .xls đời cũ chưa hỗ trợ trực tiếp. Hãy mở bằng Excel và lưu lại dưới dạng .xlsx rồi nhập lại.",
+      ],
+      totalRows: 0,
+    };
+  }
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(bytes);
   const sheet = workbook.worksheets[0];
@@ -136,6 +204,7 @@ export async function parseWorkbookImport(
 
   const headerRow = sheet.getRow(1);
   const colToField = new Map<number, Field>();
+  const matchedHeaders: string[] = [];
   headerRow.eachCell({ includeEmpty: false }, (cell, colNumber) => {
     const rawHeader = String(unwrapCellValue(cell.value) ?? "").trim();
     if (!rawHeader) return;
@@ -144,14 +213,18 @@ export async function parseWorkbookImport(
       [field.label, field.key, ...(HEADER_ALIASES[field.key] ?? [])]
         .some((header) => normalizeHeader(header) === norm)
     );
-    if (matched) colToField.set(colNumber, matched);
+    if (matched) {
+      colToField.set(colNumber, matched);
+      if (!matchedHeaders.includes(matched.label)) matchedHeaders.push(matched.label);
+    }
   });
 
   if (colToField.size === 0) {
+    const expectedLabels = fields.map((f) => f.label).join(", ");
     return {
       records: [],
       errors: [
-        "Không nhận diện được tiêu đề cột ở dòng 1. Kiểm tra tên cột hoặc tải tệp mẫu Excel (.xlsx).",
+        `Không nhận diện được tiêu đề cột ở dòng 1. Hàng đầu phải chứa tên cột tiếng Việt phù hợp (${expectedLabels}) hoặc tải tệp mẫu Excel (.xlsx).`,
       ],
       totalRows: 0,
     };
@@ -241,5 +314,5 @@ export async function parseWorkbookImport(
     if (rowOk) records.push(record);
   }
 
-  return { records, errors, totalRows };
+  return { records, errors, totalRows, matchedHeaders };
 }

@@ -150,25 +150,70 @@ async function parseRows(
 ): Promise<ParsedImportResult> {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Dữ liệu");
-  const headers = rows.length && !Array.isArray(rows[0]) ? Object.keys(rows[0] as Record<string, unknown>) : [];
-  for (const row of rows) {
-    sheet.addRow(Array.isArray(row) ? row : headers.map((key) => cellText((row as Record<string, unknown>)[key])));
+  if (rows.length && !Array.isArray(rows[0])) {
+    const headerSet = new Set<string>();
+    for (const row of rows) {
+      for (const key of Object.keys(row as Record<string, unknown>)) {
+        headerSet.add(key);
+      }
+    }
+    const headers = Array.from(headerSet);
+    sheet.addRow(headers);
+    for (const row of rows) {
+      const obj = row as Record<string, unknown>;
+      sheet.addRow(headers.map((key) => cellText(obj[key])));
+    }
+  } else {
+    for (const row of rows) {
+      sheet.addRow(row as string[]);
+    }
   }
   const buffer = await workbook.xlsx.writeBuffer();
-  const arrayBuffer = new Uint8Array(buffer as unknown as Uint8Array).buffer as ArrayBuffer;
-  return parseWorkbookImport(arrayBuffer, fields, modelName);
+  const copied = Uint8Array.from(buffer as unknown as Uint8Array);
+  return parseWorkbookImport(copied.buffer, fields, modelName);
 }
 
+function isLegacyOleMagic(bytes: ArrayBuffer): boolean {
+  const view = new Uint8Array(bytes, 0, Math.min(8, bytes.byteLength));
+  return (
+    view.length >= 4 &&
+    view[0] === 0xd0 &&
+    view[1] === 0xcf &&
+    view[2] === 0x11 &&
+    view[3] === 0xe0
+  );
+}
+
+function extractWordCellText(cellXml: string): string {
+  const paragraphs = [...cellXml.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)];
+  const parts = paragraphs.map((paragraph) => {
+    const normalized = paragraph[1]
+      .replace(/<w:(?:br|cr|tab)\b[^>]*\/?>/g, "<w:t> </w:t>");
+    return [...normalized.matchAll(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g)]
+      .map((part) => decodeXml(part[1]))
+      .join("");
+  });
+  return parts.join(" ").replace(/\s+/g, " ").trim();
+}
 
 async function parseWordDocument(
   bytes: ArrayBuffer,
   fields: readonly Field[],
   modelName: string
 ): Promise<ParsedImportResult> {
+  if (isLegacyOleMagic(bytes)) {
+    return {
+      records: [],
+      errors: [
+        "Tệp Word .doc đời cũ chưa hỗ trợ trực tiếp. Hãy mở bằng Microsoft Word (hoặc LibreOffice/Google Docs) và lưu lại dưới dạng .docx rồi nhập lại.",
+      ],
+      totalRows: 0,
+    };
+  }
   const archive = await JSZip.loadAsync(bytes);
   const document = archive.file("word/document.xml");
   if (!document) {
-    return { records: [], errors: ["Không tìm thấy nội dung Word document.xml trong tệp."], totalRows: 0 };
+    return { records: [], errors: ["Không tìm thấy nội dung Word document.xml trong tệp .docx."], totalRows: 0 };
   }
   const declaredSize = (document as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize;
   if (declaredSize && declaredSize > MAX_DOCX_XML_BYTES) {
@@ -184,20 +229,21 @@ async function parseWordDocument(
 
   const tables = [...xml.matchAll(/<w:tbl\b[^>]*>([\s\S]*?)<\/w:tbl>/g)];
   if (!tables.length) {
-    return { records: [], errors: ["Tệp Word cần có bảng dữ liệu với hàng đầu tiên là tiêu đề cột."], totalRows: 0 };
+    return {
+      records: [],
+      errors: ["Tệp Word cần có bảng dữ liệu (Table) với hàng đầu tiên là tiêu đề cột tiếng Việt."],
+      totalRows: 0,
+    };
   }
 
   let headerError = "";
   for (const table of tables) {
     const rows: string[][] = [];
     for (const row of table[1].matchAll(/<w:tr\b[^>]*>([\s\S]*?)<\/w:tr>/g)) {
-      const cells = [...row[1].matchAll(/<w:tc\b[^>]*>([\s\S]*?)<\/w:tc>/g)].map((cell) => {
-        const paragraphs = [...cell[1].matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)];
-        const text = paragraphs.map((paragraph) => [...paragraph[1].matchAll(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g)]
-          .map((part) => decodeXml(part[1])).join("")).join(" ");
-        return text.replace(/\s+/g, " ").trim();
-      });
-      if (cells.length) rows.push(cells);
+      const cells = [...row[1].matchAll(/<w:tc\b[^>]*>([\s\S]*?)<\/w:tc>/g)].map((cell) =>
+        extractWordCellText(cell[1])
+      );
+      if (cells.length && cells.some((value) => value !== "")) rows.push(cells);
       if (rows.length > MAX_ROWS + 1) {
         return { records: [], errors: ["Vượt quá giới hạn tối đa 500 dòng dữ liệu mỗi lần nhập."], totalRows: 0 };
       }
@@ -212,7 +258,7 @@ async function parseWordDocument(
   }
   return {
     records: [],
-    errors: [headerError || "Không tìm thấy bảng Word có tiêu đề và ít nhất một hàng dữ liệu."],
+    errors: [headerError || "Không tìm thấy bảng Word có hàng đầu là tiêu đề cột và ít nhất một hàng dữ liệu."],
     totalRows: 0,
   };
 }
@@ -225,11 +271,15 @@ export async function parseMultiSourceImport(
 ): Promise<ParsedImportResult> {
   const ext = fileName.split(".").pop()?.toLowerCase() ?? "";
   if (!["xlsx", "csv", "tsv", "txt", "json", "xml", "docx"].includes(ext)) {
+    let message = `Định dạng .${ext || "không rõ"} chưa hỗ trợ. Dùng XLSX, CSV, TSV, TXT, JSON, XML hoặc Word (.docx).`;
+    if (ext === "xls") {
+      message = "Tệp Excel .xls đời cũ chưa hỗ trợ trực tiếp. Hãy mở bằng Excel và lưu lại dưới dạng .xlsx rồi nhập lại.";
+    } else if (ext === "doc") {
+      message = "Tệp Word .doc đời cũ chưa hỗ trợ trực tiếp. Hãy mở bằng Microsoft Word (hoặc LibreOffice/Google Docs) và lưu lại dưới dạng .docx rồi nhập lại.";
+    }
     return {
       records: [],
-      errors: [ext === "xls"
-        ? "Tệp .xls đời cũ chưa hỗ trợ. Hãy mở bằng Excel và lưu lại dưới dạng .xlsx."
-        : `Định dạng .${ext || "không rõ"} chưa hỗ trợ. Dùng XLSX, CSV, TSV, TXT, JSON, XML hoặc DOCX.`],
+      errors: [message],
       totalRows: 0,
     };
   }

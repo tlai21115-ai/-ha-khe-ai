@@ -22,22 +22,29 @@ export function FullscreenModuleShell({
 
   useEffect(() => {
     const el = stageRef.current;
-    if (el && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+    if (!el) return;
+    try {
+      const reduced =
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced) return;
+      // Animate opacity only on fixed scroll container to avoid iPhone Safari transform/sticky compositing glitches.
       const ctx = gsap.context(() => {
         gsap.fromTo(
           el,
-          { opacity: 0, y: 14, scale: 0.992 },
+          { opacity: 0 },
           {
             opacity: 1,
-            y: 0,
-            scale: 1,
-            duration: 0.32,
+            duration: 0.24,
             ease: "power2.out",
-            clearProps: "transform,opacity",
+            clearProps: "opacity",
           }
         );
       }, el);
       return () => ctx.revert();
+    } catch {
+      el.style.opacity = "1";
     }
   }, []);
 

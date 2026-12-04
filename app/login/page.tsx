@@ -87,7 +87,9 @@ export default async function LoginPage({
             <div>
               {diag === "OWNER_PW_LEN"
                 ? "Biến môi trường ADMIN_PASSWORD trên máy chủ hiện ngắn hơn 12 ký tự. Vui lòng đặt ít nhất 12 ký tự rồi deploy lại hoặc dùng Quên mật khẩu."
-                : "Không thể đăng nhập. Kiểm tra email/mật khẩu hoặc chọn Quên mật khẩu bên dưới."}
+                : diag === "P2021"
+                  ? "Cơ sở dữ liệu của môi trường này chưa khởi tạo đủ bảng/schema phù hợp (P2021). Với Deploy Preview, hãy trỏ DATABASE_URL sang cơ sở dữ liệu thử nghiệm đã chạy schema (không trỏ vào dữ liệu chính thức)."
+                  : "Không thể đăng nhập. Kiểm tra email/mật khẩu hoặc chọn Quên mật khẩu bên dưới."}
             </div>
             {diag && diag !== "OWNER_PW_LEN" && (
               <div style={{ marginTop: 4, fontSize: 12 }}>Mã chẩn đoán hệ thống: {diag}</div>

@@ -116,8 +116,9 @@ export default async function HouseholdPage({ params }: { params: Promise<{ id: 
               <li key={member.id}>
                 <strong>{member.fullName}</strong>
                 <div className="result-member">
-                  {member.birthDate?.toLocaleDateString("vi-VN", { timeZone: "UTC" }) ??
-                    "Chưa có ngày sinh"}{" "}
+                  {member.birthDate && Number.isFinite(member.birthDate.getTime())
+                    ? member.birthDate.toLocaleDateString("vi-VN", { timeZone: "UTC" })
+                    : "Chưa có ngày sinh"}{" "}
                   · {member.relationship || "Chưa rõ quan hệ"}
                 </div>
               </li>
