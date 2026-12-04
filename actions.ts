@@ -201,6 +201,7 @@ function householdMemberKey(record: Record<string, unknown>) {
   return [
     normalizePersonKey(record.fullName),
     birthDate,
+    normalizePersonKey(record.gender),
     normalizePersonKey(record.relationship),
   ].join("|");
 }
