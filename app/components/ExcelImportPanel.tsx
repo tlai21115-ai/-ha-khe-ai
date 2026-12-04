@@ -26,7 +26,7 @@ export function ExcelImportPanel({ moduleKey }: { moduleKey: string }) {
           >
             Tải tệp Mẫu Excel (.xlsx)
           </a>
-          <span className="pill">Kiểm tra trước khi lưu · Tệp không rời máy chủ của hệ thống</span>
+          <span className="pill">Kiểm tra trước khi lưu · Tệp được kiểm tra trên máy chủ hệ thống, không gửi cho dịch vụ AI</span>
         </div>
 
         <form action={formAction} className="backup-form">
