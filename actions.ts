@@ -52,8 +52,8 @@ export type ExcelImportResult = {
 };
 
 const MAX_IMPORT_FILES = 5;
-const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
-const MAX_IMPORT_TOTAL_BYTES = 15 * 1024 * 1024;
+const MAX_IMPORT_FILE_BYTES = 4 * 1024 * 1024;
+const MAX_IMPORT_TOTAL_BYTES = 4 * 1024 * 1024;
 
 function recordFingerprint(record: Record<string, unknown>) {
   return JSON.stringify(
@@ -84,10 +84,10 @@ export async function importExcelAction(
       return { ok: false, mode, message: `Mỗi lượt chỉ chọn tối đa ${MAX_IMPORT_FILES} tệp.` };
     }
     if (files.some((file) => file.size > MAX_IMPORT_FILE_BYTES)) {
-      return { ok: false, mode, message: "Mỗi tệp không được vượt quá 5 MB." };
+      return { ok: false, mode, message: "Mỗi tệp không được vượt quá 4 MB." };
     }
     if (files.reduce((sum, file) => sum + file.size, 0) > MAX_IMPORT_TOTAL_BYTES) {
-      return { ok: false, mode, message: "Tổng dung lượng các tệp không được vượt quá 15 MB." };
+      return { ok: false, mode, message: "Tổng dung lượng các tệp không được vượt quá 4 MB." };
     }
 
     const records: Record<string, unknown>[] = [];
