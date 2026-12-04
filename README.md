@@ -1,7 +1,7 @@
 # HÀ KHÊ AI — Netlify + PostgreSQL
 
 ## Trạng thái
-Bộ mã nguồn nền tảng nâng cấp (MVP kỹ thuật) cho 7 khu vực: tổng quan, quân sự, hộ gia đình, đoàn thanh niên, đất đai, mạng xã hội, văn bản và khu vực trợ lý AI. Các phân hệ quản lý có lưu/xóa hồ sơ, tìm danh sách gần nhất, xuất CSV; AI chưa kết nối nhà cung cấp. Chức năng nhập Excel, sửa trực tiếp từng bản ghi, thành viên hộ gia đình, quản lý người dùng trên giao diện, tải tệp và báo cáo nghiệp vụ chuyên sâu còn là phần tiếp theo.
+Bộ mã nguồn nền tảng cho các khu vực tổng quan, quân sự, hộ gia đình, đoàn thanh niên, đất đai, mạng xã hội, văn bản và trợ lý AI. Các phân hệ quản lý có lưu hồ sơ, tìm kiếm, xuất CSV/Excel; AI chưa kết nối nhà cung cấp. Nhập dữ liệu nhiều định dạng đã được tích hợp với xác thực, kiểm tra trước khi lưu và nhật ký thao tác.
 
 ## Công nghệ
 - Next.js 15 App Router, deploy Netlify
@@ -39,3 +39,19 @@ Bộ mã nguồn nền tảng nâng cấp (MVP kỹ thuật) cho 7 khu vực: t�
 
 ## Netlify
 Giữ nguyên URL Netlify hiện tại. Thay nội dung site bằng source này qua Git deploy hoặc Netlify CLI sau khi kiểm tra staging. Không thể cập nhật site đang live chỉ bằng cách tạo file ZIP; cần quyền truy cập tài khoản Netlify hoặc thao tác deploy từ phía chủ tài khoản.
+
+
+## Trang thử nghiệm nhập liệu 8.2
+
+Trang thử nghiệm được đặt tại `/ha-khe-ai-8.2-test.html` để mở trên bản deploy của nhánh này. Trang hỗ trợ xem trước dữ liệu CSV, TSV, TXT, JSON, XML và Excel; lọc trùng chính xác; rà soát hồ sơ dân cư và tải bản xuất.
+
+**Giới hạn:** đây là bản thử nghiệm chạy riêng trong trình duyệt. Trang không dùng đăng nhập hay cơ sở dữ liệu của ứng dụng, không tự lưu hồ sơ khi đóng và không ghi dữ liệu vào Supabase/PostgreSQL. Chỉ dùng dữ liệu giả lập; không thay thế luồng nhập liệu trên website chính.
+
+
+## Nhập dữ liệu nhiều định dạng
+
+- Hỗ trợ XLSX, CSV, TSV, TXT, JSON và XML; có thể chọn tối đa 5 tệp trong một lượt (500 dòng, tổng 4 MB).
+- Cột được nhận diện theo tên trường hoặc các tiêu đề phổ biến tiếng Việt. Tệp .xls đời cũ cần lưu lại thành .xlsx.
+- Nút **Kiểm tra tệp** chỉ đọc và báo lỗi/trùng lặp; dữ liệu chỉ được ghi sau khi người dùng xác nhận và chọn **Nhập vào hệ thống**.
+- Các bản ghi nhập qua phân hệ dùng cùng tài khoản, quyền ADMIN/EDITOR, cơ sở dữ liệu và nhật ký của ứng dụng. Trong chi tiết từng hộ, thành viên được gắn trực tiếp vào hộ đang mở.
+- Mỗi tệp và tổng mỗi lượt tối đa 4 MB để nằm trong giới hạn tải lên của Netlify. Các tệp được xử lý ở máy chủ ứng dụng; không gửi dữ liệu nhập lên dịch vụ AI.

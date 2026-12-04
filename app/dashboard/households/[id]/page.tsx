@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { currentUser, requireEditor } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { FullscreenModuleShell } from "@/app/components/FullscreenModuleShell";
+import { HouseholdMemberImportPanel } from "@/app/components/HouseholdMemberImportPanel";
 
 async function addMember(householdId: string, entryId: string, form: FormData) {
   "use server";
@@ -93,6 +94,15 @@ export default async function HouseholdPage({ params }: { params: Promise<{ id: 
               Lưu thành viên
             </button>
           </form>
+        </section>
+      )}
+
+      {["ADMIN", "EDITOR"].includes(user.role) && (
+        <section className="card section">
+          <div className="sectionhead">
+            <h2>Nhập nhiều thành viên</h2>
+          </div>
+          <HouseholdMemberImportPanel householdId={household.id} />
         </section>
       )}
 
