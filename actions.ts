@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { logout, requireEditor } from "@/lib/auth";
 import { modules, type Field, type ModuleKey } from "@/lib/modules";
-import { parseMultiSourceImport } from "@/exports/multi-source-import";\nimport { parseMultiSourceImport } from "@/exports/multi-source-import";
+import { parseMultiSourceImport } from "@/exports/multi-source-import";
 const allowed = Object.keys(modules) as ModuleKey[];
 function parse(field:any, raw:FormDataEntryValue|null){
  const v=String(raw??"").trim(); if(!v)return null;
