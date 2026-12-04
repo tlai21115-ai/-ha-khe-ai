@@ -20,7 +20,7 @@ export function HouseholdMemberImportPanel({ householdId }: { householdId: strin
       <div className="excel-import-inner">
         <p className="muted">
           Tệp được kiểm tra và lưu vào hộ đang mở. Hỗ trợ XLSX, CSV, TSV, TXT, JSON, XML;
-          tối đa 5 tệp, 500 dòng và 15 MB mỗi lượt. Tệp .xls cần lưu lại thành .xlsx.
+          tối đa 5 tệp, 500 dòng và tổng 4 MB mỗi lượt (tối đa 4 MB mỗi tệp). Tệp .xls cần lưu lại thành .xlsx.
         </p>
         <form action={formAction} className="backup-form">
           <label className="field">
