@@ -129,8 +129,9 @@ async function parseRows(
 ): Promise<ParsedImportResult> {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Dữ liệu");
+  const headers = rows.length && !Array.isArray(rows[0]) ? Object.keys(rows[0] as Record<string, unknown>) : [];
   for (const row of rows) {
-    sheet.addRow(Array.isArray(row) ? row : Object.values(row).map(cellText));
+    sheet.addRow(Array.isArray(row) ? row : headers.map((key) => cellText((row as Record<string, unknown>)[key])));
   }
   const buffer = await workbook.xlsx.writeBuffer();
   const arrayBuffer = new ArrayBuffer(buffer.byteLength);
