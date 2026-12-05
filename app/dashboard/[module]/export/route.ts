@@ -14,7 +14,7 @@ function csvCell(value: unknown): string {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ module: string }> },
 ) {
   const headers = { "Cache-Control": "private, no-store" };
@@ -39,6 +39,24 @@ export async function GET(
     take: 200,
   });
 
+  if (new URL(request.url).searchParams.get("format") === "xlsx") {
+    const isTemplate = new URL(request.url).searchParams.get("template") === "1";
+    const { makeWorkbook, makeTemplateWorkbook } = await import("@/exports/workbook");
+    try {
+      const bytes = isTemplate
+        ? await makeTemplateWorkbook(config.title, config.fields)
+        : await makeWorkbook(config.title, config.fields, rows);
+      const fileSuffix = isTemplate ? "-mau-nhap" : "";
+      return new Response(Buffer.from(bytes), {headers: {
+        ...headers,
+        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": `attachment; filename="ha-khe-${module}${fileSuffix}.xlsx"`,
+      }});
+    } catch (error) {
+      if (!(error instanceof RangeError) || error.message !== "EXCEL_CELL_LIMIT") throw error;
+      return new Response("Một ô vượt giới hạn 32.767 ký tự của Excel. Dùng Xuất CSV để lấy đầy đủ nội dung.", {status: 422, headers});
+    }
+  }
   const csv = [
     config.fields.map((field) => csvCell(field.label)).join(","),
     ...rows.map((row) =>
