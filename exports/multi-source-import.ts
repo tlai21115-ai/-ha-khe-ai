@@ -404,6 +404,7 @@ async function parseZipArchive(
 
   const records: Record<string, unknown>[] = [];
   const errors: string[] = [];
+  const rowIssues: { rowIndex: number; record: Record<string, string>; error: string }[] = [];
   const headerSet = new Set<string>();
   let totalRows = 0;
   let totalBytes = 0;
@@ -425,6 +426,9 @@ async function parseZipArchive(
     records.push(...sub.records);
     for (const h of sub.matchedHeaders ?? []) headerSet.add(h);
     errors.push(...sub.errors.map((e) => `[${entry.name}] ${e}`));
+    if (sub.rowIssues?.length) {
+      rowIssues.push(...sub.rowIssues.map((issue) => ({ ...issue, error: `[${entry.name}] ${issue.error}` })));
+    }
     if (totalRows > MAX_ROWS) {
       errors.push("Tổng số dòng dữ liệu trong tệp ZIP vượt quá 500 dòng.");
       break;
@@ -436,6 +440,7 @@ async function parseZipArchive(
     errors,
     totalRows,
     matchedHeaders: Array.from(headerSet),
+    rowIssues,
   };
 }
 

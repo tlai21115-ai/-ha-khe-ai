@@ -168,6 +168,8 @@ export type ParsedImportResult = {
   errors: string[];
   totalRows: number;
   matchedHeaders?: string[];
+  headerRowIndex?: number;
+  rowIssues?: { rowIndex: number; record: Record<string, string>; error: string }[];
 };
 
 function isLegacyOleBinary(bytes: ArrayBuffer): boolean {
@@ -179,6 +181,53 @@ function isLegacyOleBinary(bytes: ArrayBuffer): boolean {
     view[2] === 0x11 &&
     view[3] === 0xe0
   );
+}
+
+function normalizePhoneCell(raw: unknown): string {
+  if (raw == null) return "";
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    const digits = String(Math.trunc(raw));
+    // Restore leading 0 stripped by Excel for 9-digit Vietnamese mobile numbers (3/5/7/8/9xxxxxxxx)
+    if (digits.length === 9 && /^[35789]/.test(digits)) {
+      return "0" + digits;
+    }
+    return digits;
+  }
+  const str = String(raw).trim();
+  const stripped = str.startsWith("'") && /^'[=+\-@]/.test(str) ? str.slice(1) : str;
+  const compact = stripped.replace(/[\s.-]+/g, "");
+  if (compact.length === 9 && /^[35789]\d{8}$/.test(compact)) {
+    return "0" + compact;
+  }
+  return stripped;
+}
+
+function extractBirthYear(raw: unknown): number | null {
+  if (raw == null || raw === "") return null;
+  if (raw instanceof Date && Number.isFinite(raw.getTime())) {
+    const y = raw.getUTCFullYear();
+    return y >= 1900 && y <= 2100 ? y : null;
+  }
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    if (raw >= 1900 && raw <= 2100) return Math.trunc(raw);
+    if (raw > 2000 && raw < 90000) {
+      const d = parseExcelDate(raw);
+      if (d) return d.getUTCFullYear();
+    }
+    return null;
+  }
+  const str = String(raw).trim();
+  if (/^\d{4}$/.test(str)) {
+    const y = Number(str);
+    return y >= 1900 && y <= 2100 ? y : null;
+  }
+  const d = parseExcelDate(str);
+  if (d) {
+    const y = d.getUTCFullYear();
+    return y >= 1900 && y <= 2100 ? y : null;
+  }
+  const m = /(19\d{2}|20\d{2})/.exec(str);
+  return m ? Number(m[1]) : null;
 }
 
 export async function parseWorkbookImport(
@@ -202,29 +251,48 @@ export async function parseWorkbookImport(
     return { records: [], errors: ["Tệp Excel không có trang tính (worksheet) nào."], totalRows: 0 };
   }
 
-  const headerRow = sheet.getRow(1);
-  const colToField = new Map<number, Field>();
-  const matchedHeaders: string[] = [];
-  headerRow.eachCell({ includeEmpty: false }, (cell, colNumber) => {
-    const rawHeader = String(unwrapCellValue(cell.value) ?? "").trim();
-    if (!rawHeader) return;
-    const norm = normalizeHeader(rawHeader);
-    const matched = fields.find((field) =>
-      [field.label, field.key, ...(HEADER_ALIASES[field.key] ?? [])]
-        .some((header) => normalizeHeader(header) === norm)
-    );
-    if (matched) {
-      colToField.set(colNumber, matched);
-      if (!matchedHeaders.includes(matched.label)) matchedHeaders.push(matched.label);
+  // Scan rows 1..5 to automatically detect the header row (handles Vietnamese documents with title banners on row 1-2)
+  const hasBirthYearField = fields.some((f) => f.key === "birthYear") && !fields.some((f) => f.key === "birthDate");
+  let headerRowIndex = 1;
+  let colToField = new Map<number, Field>();
+  let matchedHeaders: string[] = [];
+
+  const maxScan = Math.min(5, Math.max(1, sheet.rowCount));
+  for (let candidateRow = 1; candidateRow <= maxScan; candidateRow++) {
+    const row = sheet.getRow(candidateRow);
+    const candidateMap = new Map<number, Field>();
+    const candidateLabels: string[] = [];
+    row.eachCell({ includeEmpty: false }, (cell, colNumber) => {
+      const rawHeader = String(unwrapCellValue(cell.value) ?? "").trim();
+      if (!rawHeader) return;
+      const norm = normalizeHeader(rawHeader);
+      let matched = fields.find((field) =>
+        [field.label, field.key, ...(HEADER_ALIASES[field.key] ?? [])].some(
+          (header) => normalizeHeader(header) === norm
+        )
+      );
+      if (!matched && hasBirthYearField && ["ngay sinh", "ngay thang nam sinh", "ntns", "birthdate"].includes(norm)) {
+        matched = fields.find((f) => f.key === "birthYear");
+      }
+      if (matched) {
+        candidateMap.set(colNumber, matched);
+        if (!candidateLabels.includes(matched.label)) candidateLabels.push(matched.label);
+      }
+    });
+    if (candidateMap.size > colToField.size) {
+      headerRowIndex = candidateRow;
+      colToField = candidateMap;
+      matchedHeaders = candidateLabels;
+      if (candidateRow === 1 && candidateMap.size >= 1) break;
     }
-  });
+  }
 
   if (colToField.size === 0) {
     const expectedLabels = fields.map((f) => f.label).join(", ");
     return {
       records: [],
       errors: [
-        `Không nhận diện được tiêu đề cột ở dòng 1. Hàng đầu phải chứa tên cột tiếng Việt phù hợp (${expectedLabels}) hoặc tải tệp mẫu Excel (.xlsx).`,
+        `Không nhận diện được tiêu đề cột ở 5 dòng đầu. Hàng tiêu đề cần chứa tên cột tiếng Việt phù hợp (${expectedLabels}) hoặc tải tệp mẫu Excel (.xlsx).`,
       ],
       totalRows: 0,
     };
@@ -232,9 +300,10 @@ export async function parseWorkbookImport(
 
   const records: Record<string, unknown>[] = [];
   const errors: string[] = [];
+  const rowIssues: { rowIndex: number; record: Record<string, string>; error: string }[] = [];
   let totalRows = 0;
 
-  for (let rowIndex = 2; rowIndex <= sheet.rowCount; rowIndex++) {
+  for (let rowIndex = headerRowIndex + 1; rowIndex <= sheet.rowCount; rowIndex++) {
     const row = sheet.getRow(rowIndex);
     let hasValue = false;
     const rawValues = new Map<string, unknown>();
@@ -250,69 +319,88 @@ export async function parseWorkbookImport(
     if (!hasValue) continue;
     totalRows++;
     if (totalRows > 500) {
-      errors.push("Vượt quá giới hạn tối đa 500 dòng mỗi lần nhập. Vui lòng tách nhỏ tệp Excel.");
+      errors.push("Vượt quá giới hạn tối đa 500 dòng mỗi lần nhập. Vui lòng tách nhỏ tệp.");
       break;
     }
 
     const record: Record<string, unknown> = {};
-    let rowOk = true;
+    const editableSnapshot: Record<string, string> = {};
+    const rowErrors: string[] = [];
 
     for (const field of fields) {
       const raw = rawValues.get(field.key);
-      const str = raw == null ? "" : String(raw).trim();
+      const str = raw == null ? "" : raw instanceof Date && Number.isFinite(raw.getTime()) ? raw.toISOString().slice(0, 10) : String(raw).trim();
+      editableSnapshot[field.key] = field.key === "phone" ? normalizePhoneCell(raw) : str;
 
       if (field.required && !str) {
-        errors.push(`Dòng ${rowIndex}: thiếu trường bắt buộc "${field.label}".`);
-        rowOk = false;
+        rowErrors.push(`thiếu trường bắt buộc "${field.label}"`);
         continue;
       }
 
       if (!str) {
         if (modelName === "socialPost" && field.key === "status") {
           record.status = "DRAFT";
+          editableSnapshot[field.key] = "DRAFT";
         } else {
           record[field.key] = null;
         }
         continue;
       }
 
-      if (field.type === "number") {
+      if (field.key === "birthYear" && field.type === "number") {
+        const y = extractBirthYear(raw);
+        if (y === null) {
+          rowErrors.push(`"${field.label}" (${str}) không phải năm sinh hợp lệ (vd: 2005 hoặc 04/06/2005)`);
+          continue;
+        }
+        record[field.key] = y;
+        editableSnapshot[field.key] = String(y);
+      } else if (field.type === "number") {
         const cleaned = str.replace(/\s+/g, "").replace(",", ".");
         const n = typeof raw === "number" ? raw : Number(cleaned);
         if (!Number.isFinite(n)) {
-          errors.push(`Dòng ${rowIndex}: giá trị "${field.label}" (${str}) không phải số hợp lệ.`);
-          rowOk = false;
+          rowErrors.push(`giá trị "${field.label}" (${str}) không phải số hợp lệ`);
           continue;
         }
         record[field.key] = n;
+        editableSnapshot[field.key] = String(n);
       } else if (field.type === "date") {
         const d = parseExcelDate(raw);
         if (!d) {
-          errors.push(`Dòng ${rowIndex}: ngày "${field.label}" (${str}) không hợp lệ (dùng dd/mm/yyyy).`);
-          rowOk = false;
+          rowErrors.push(`ngày "${field.label}" (${str}) không hợp lệ (dùng dd/mm/yyyy)`);
           continue;
         }
         record[field.key] = d;
+        editableSnapshot[field.key] = d.toISOString().slice(0, 10);
       } else if (field.type === "select" && field.options?.length) {
         const matchedOption = field.options.find(
           (opt) => normalizeHeader(opt) === normalizeHeader(str)
         );
         if (!matchedOption) {
-          errors.push(
-            `Dòng ${rowIndex}: "${field.label}" (${str}) phải thuộc: ${field.options.join(", ")}.`
-          );
-          rowOk = false;
+          rowErrors.push(`"${field.label}" (${str}) phải thuộc: ${field.options.join(", ")}`);
           continue;
         }
         record[field.key] = matchedOption;
+        editableSnapshot[field.key] = matchedOption;
+      } else if (field.key === "phone") {
+        const phone = normalizePhoneCell(raw);
+        record[field.key] = phone;
+        editableSnapshot[field.key] = phone;
       } else {
-        // Strip leading single quote used for CSV formula-injection escaping if present
-        record[field.key] = str.startsWith("'") && /^'[=+\-@]/.test(str) ? str.slice(1) : str;
+        const cleanVal = str.startsWith("'") && /^'[=+\-@]/.test(str) ? str.slice(1) : str;
+        record[field.key] = cleanVal;
+        editableSnapshot[field.key] = cleanVal;
       }
     }
 
-    if (rowOk) records.push(record);
+    if (rowErrors.length === 0) {
+      records.push(record);
+    } else {
+      const msg = `Dòng ${rowIndex}: ${rowErrors.join("; ")}.`;
+      errors.push(msg);
+      rowIssues.push({ rowIndex, record: editableSnapshot, error: msg });
+    }
   }
 
-  return { records, errors, totalRows, matchedHeaders };
+  return { records, errors, totalRows, matchedHeaders, headerRowIndex, rowIssues };
 }

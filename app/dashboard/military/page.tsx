@@ -21,14 +21,19 @@ function normText(v: string | null | undefined): string {
 export default async function SmartMilitaryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ edit?: string | string[]; stage?: string | string[] }>;
+  searchParams: Promise<{
+    edit?: string | string[];
+    stage?: string | string[];
+    saved?: string;
+    formError?: string;
+  }>;
 }) {
   const user = await currentUser();
   if (!user) redirect("/login");
 
   const cfg = modules.military;
   const canEdit = ["ADMIN", "EDITOR"].includes(user.role);
-  const { edit, stage } = await searchParams;
+  const { edit, stage, saved, formError } = await searchParams;
   const activeStage = typeof stage === "string" ? stage : "all";
   const currentYear = new Date().getUTCFullYear();
 
@@ -233,6 +238,16 @@ export default async function SmartMilitaryPage({
         </div>
         {canEdit ? (
           <>
+            {saved === "1" && (
+              <div role="status" className="status-box ok" style={{ marginBottom: 12 }}>
+                Đã lưu hồ sơ quân sự thành công và ghi nhật ký hệ thống.
+              </div>
+            )}
+            {typeof formError === "string" && formError && (
+              <div role="alert" className="status-box err" style={{ marginBottom: 12 }}>
+                {formError}
+              </div>
+            )}
             {edit && !editing && <p role="status">Không tìm thấy hồ sơ cần sửa.</p>}
             <form action={saveRecord.bind(null, "military")} className="recordform" key={editing?.id ?? "new"}>
               {editing && <input type="hidden" name="id" value={editing.id} />}

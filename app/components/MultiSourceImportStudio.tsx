@@ -1,9 +1,11 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { undoImportBatchAction, type ExcelImportResult } from "@/actions";
 
-type SourceTab = "file" | "clipboard" | "ocr" | "drive";
+type SourceTab = "file" | "quickgrid" | "clipboard" | "ocr" | "drive";
+
+type FieldMeta = { key: string; label: string; required?: boolean };
 
 type Props = {
   summaryLabel: string;
@@ -11,6 +13,7 @@ type Props = {
   submitLabel: string;
   confirmLabel: string;
   templateHref?: string;
+  fields: readonly FieldMeta[];
   onRunAction: (prev: ExcelImportResult | null, formData: FormData) => Promise<ExcelImportResult>;
 };
 
@@ -26,12 +29,19 @@ function parseGoogleDriveUrl(input: string): { kind: "sheet" | "doc" | "file"; i
   return null;
 }
 
+function emptyRow(fields: readonly FieldMeta[]): Record<string, string> {
+  const row: Record<string, string> = {};
+  for (const f of fields) row[f.key] = "";
+  return row;
+}
+
 export function MultiSourceImportStudio({
   summaryLabel,
   description,
   submitLabel,
   confirmLabel,
   templateHref,
+  fields,
   onRunAction,
 }: Props) {
   const [state, formAction, pending] = useActionState<ExcelImportResult | null, FormData>(
@@ -45,17 +55,24 @@ export function MultiSourceImportStudio({
   const [ocrPreviewUrl, setOcrPreviewUrl] = useState<string | null>(null);
   const [ocrStatus, setOcrStatus] = useState("");
   const [editedRows, setEditedRows] = useState<Record<string, string>[] | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [selectedFileNames, setSelectedFileNames] = useState<string[]>([]);
   const [undoResult, setUndoResult] = useState<ExcelImportResult | null>(null);
   const [undoPending, startUndo] = useTransition();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (state?.mode === "preview" && state.ok && state.previewRows) {
+    if (state?.previewRows && state.previewRows.length > 0) {
+      // Load BOTH clean preview rows AND recoverable error rows so users can fix typos inline immediately!
       setEditedRows(state.previewRows);
       setUndoResult(null);
+      if (!state.ok) setConfirmed(false);
     } else if (state?.mode === "import" && state.ok) {
       setEditedRows(null);
       setConfirmed(false);
       setUndoResult(null);
+      setSelectedFileNames([]);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }, [state]);
 
@@ -71,6 +88,7 @@ export function MultiSourceImportStudio({
       if (text) {
         setClipboardText(text);
         setConfirmed(false);
+        setEditedRows(null);
       }
     } catch {
       setOcrStatus("Trình duyệt chặn đọc bộ nhớ tạm tự động — hãy nhấn giữ vào ô văn bản và chọn Dán (Ctrl+V).");
@@ -105,17 +123,40 @@ export function MultiSourceImportStudio({
         }
       }
       setOcrStatus(
-        "Trình duyệt này chưa bật OCR cục bộ tự động (Live Text). Trên iPhone Safari, bạn có thể nhấn giữ trực tiếp lên ảnh để sao chép văn bản (Live Text) rồi dán vào khung bên dưới — bảo đảm 100% không gửi ảnh công dân ra dịch vụ bên ngoài."
+        "Trình duyệt này chưa bật OCR cục bộ tự động. Trên iPhone Safari, nhấn giữ trực tiếp lên ảnh để sao chép văn bản (Live Text) rồi dán vào ô bên dưới — 100% không gửi ảnh công dân ra dịch vụ bên ngoài."
       );
     } catch {
       setOcrStatus("Không tách tự động được văn bản từ ảnh. Hãy dùng Live Text trên iPhone hoặc gõ/dán nội dung bảng vào khung bên dưới.");
     }
   }, []);
 
+  const handleDropFiles = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragging(false);
+    const dropped = Array.from(e.dataTransfer.files ?? []);
+    if (!dropped.length || !fileInputRef.current) return;
+    try {
+      const dt = new DataTransfer();
+      for (const f of dropped.slice(0, 5)) dt.items.add(f);
+      fileInputRef.current.files = dt.files;
+      setSelectedFileNames(dropped.slice(0, 5).map((f) => f.name));
+      setConfirmed(false);
+      setEditedRows(null);
+    } catch {}
+  }, []);
+
+  const openQuickGrid = useCallback(() => {
+    setTab("quickgrid");
+    setConfirmed(false);
+    setEditedRows((prev) => (prev && prev.length > 0 ? prev : [emptyRow(fields), emptyRow(fields), emptyRow(fields)]));
+  }, [fields]);
+
   const driveParsed = parseGoogleDriveUrl(driveUrl);
-  const visibleFields = state?.previewFields ?? [];
+  const visibleFields: readonly FieldMeta[] =
+    state?.previewFields && state.previewFields.length > 0 ? state.previewFields : fields;
 
   function updateCell(rowIdx: number, key: string, val: string) {
+    setConfirmed(false);
     setEditedRows((prev) => {
       if (!prev) return prev;
       const copy = [...prev];
@@ -124,7 +165,13 @@ export function MultiSourceImportStudio({
     });
   }
 
+  function addQuickRow() {
+    setConfirmed(false);
+    setEditedRows((prev) => [...(prev ?? []), emptyRow(fields)]);
+  }
+
   function removePreviewRow(rowIdx: number) {
+    setConfirmed(false);
     setEditedRows((prev) => (prev ? prev.filter((_, idx) => idx !== rowIdx) : prev));
   }
 
@@ -151,10 +198,10 @@ export function MultiSourceImportStudio({
               Tải mẫu Excel (.xlsx)
             </a>
           )}
-          <span className="pill">Xem trước · Sửa trực tiếp · Lọc trùng CSDL · Hoàn tác an toàn</span>
+          <span className="pill">Tự nhận diện tiêu đề dòng 1–5 · Giữ số 0 SĐT · Sửa lỗi ngay tại bảng · Hoàn tác</span>
         </div>
 
-        <div className="import-tabs" role="tablist" aria-label="Chọn nguồn nhập dữ liệu">
+        <div className="import-tabs" role="tablist" aria-label="Chọn phương thức nhập liệu nhanh">
           <button
             type="button"
             role="tab"
@@ -165,7 +212,16 @@ export function MultiSourceImportStudio({
               setConfirmed(false);
             }}
           >
-            Tệp / Word / PDF / ZIP
+            Kéo-thả / Chọn tệp
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "quickgrid"}
+            className={`import-tab-btn ${tab === "quickgrid" ? "is-active" : ""}`}
+            onClick={openQuickGrid}
+          >
+            + Nhập nhanh nhiều dòng
           </button>
           <button
             type="button"
@@ -266,7 +322,7 @@ export function MultiSourceImportStudio({
               </div>
             ) : (
               <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-                Liên kết được chuyển đổi thành nút tải trực tiếp bằng phiên trình duyệt của chính bạn (không gửi mật khẩu Google hay tệp riêng tư qua máy chủ trung gian).
+                Liên kết được chuyển thành nút tải trực tiếp qua phiên trình duyệt của bạn (không gửi mật khẩu Google hay tệp riêng tư qua máy chủ trung gian).
               </p>
             )}
           </div>
@@ -278,20 +334,40 @@ export function MultiSourceImportStudio({
             )}
 
             {tab === "file" && (
-              <label className="field">
-                Chọn tệp (.xlsx, .docx, .pdf, .csv, .tsv, .txt, .json, .xml, .zip)
-                <input
-                  name="excelFile"
-                  type="file"
-                  accept=".xlsx,.xls,.docx,.doc,.pdf,.csv,.tsv,.txt,.json,.xml,.zip"
-                  multiple
-                  required={!editedRows?.length}
-                  onChange={() => {
-                    setConfirmed(false);
-                    setEditedRows(null);
-                  }}
-                />
-              </label>
+              <div
+                className={`dropzone-box ${dragging ? "is-dragging" : ""}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={handleDropFiles}
+              >
+                <label className="field" style={{ margin: 0 }}>
+                  <span>
+                    Kéo-thả hoặc chọn tệp (.xlsx, .docx, .pdf, .csv, .tsv, .txt, .json, .xml, .zip)
+                  </span>
+                  <input
+                    ref={fileInputRef}
+                    name="excelFile"
+                    type="file"
+                    accept=".xlsx,.xls,.docx,.doc,.pdf,.csv,.tsv,.txt,.json,.xml,.zip"
+                    multiple
+                    required={!editedRows?.length}
+                    onChange={(e) => {
+                      const picked = Array.from(e.target.files ?? []).map((f) => f.name);
+                      setSelectedFileNames(picked);
+                      setConfirmed(false);
+                      setEditedRows(null);
+                    }}
+                  />
+                </label>
+                {selectedFileNames.length > 0 && (
+                  <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
+                    Đã chọn: {selectedFileNames.join(", ")}
+                  </div>
+                )}
+              </div>
             )}
 
             {tab === "ocr" && (
@@ -330,7 +406,7 @@ export function MultiSourceImportStudio({
                     Dán nhanh từ Clipboard
                   </button>
                   <span className="muted" style={{ fontSize: 12 }}>
-                    Hàng đầu là tiêu đề cột tiếng Việt (Tab, dấu phẩy, chấm phẩy, |, JSON hoặc XML)
+                    Hàng đầu là tiêu đề cột tiếng Việt (Tab, phẩy, chấm phẩy, |, JSON hoặc XML)
                   </span>
                 </div>
                 <textarea
@@ -352,19 +428,31 @@ export function MultiSourceImportStudio({
               <div className="preview-edit-wrap">
                 <div className="sectionhead" style={{ marginBottom: 8 }}>
                   <strong style={{ fontSize: 13 }}>
-                    Xem trước &amp; chỉnh sửa trực tiếp ({editedRows.length} dòng sẵn sàng lưu)
+                    {tab === "quickgrid"
+                      ? `Bảng nhập nhanh nhiều dòng (${editedRows.length} dòng)`
+                      : `Xem trước & sửa lỗi trực tiếp (${editedRows.length} dòng)`}
                   </strong>
-                  <button
-                    type="button"
-                    className="btn secondary"
-                    style={{ padding: "4px 10px", fontSize: 12 }}
-                    onClick={() => {
-                      setEditedRows(null);
-                      setConfirmed(false);
-                    }}
-                  >
-                    Xóa bảng xem trước
-                  </button>
+                  <div className="toolbar-row">
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      style={{ padding: "4px 10px", fontSize: 12 }}
+                      onClick={addQuickRow}
+                    >
+                      + Thêm dòng
+                    </button>
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      style={{ padding: "4px 10px", fontSize: 12 }}
+                      onClick={() => {
+                        setEditedRows(null);
+                        setConfirmed(false);
+                      }}
+                    >
+                      Xóa bảng
+                    </button>
+                  </div>
                 </div>
                 <div className="tablewrap">
                   <table className="table preview-edit-table">
@@ -372,7 +460,10 @@ export function MultiSourceImportStudio({
                       <tr>
                         <th>#</th>
                         {visibleFields.map((f) => (
-                          <th key={f.key}>{f.label}</th>
+                          <th key={f.key}>
+                            {f.label}
+                            {f.required ? " *" : ""}
+                          </th>
                         ))}
                         <th>Bỏ</th>
                       </tr>
@@ -386,6 +477,7 @@ export function MultiSourceImportStudio({
                               <input
                                 type="text"
                                 value={row[f.key] ?? ""}
+                                placeholder={f.required ? "Bắt buộc…" : ""}
                                 aria-label={`Dòng ${idx + 1} - ${f.label}`}
                                 onChange={(e) => updateCell(idx, f.key, e.target.value)}
                               />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { AppCardItem, AppGroupKey } from "@/app/lib/app-catalog";
 import { AppIcon } from "@/app/components/AppIcon";
@@ -53,17 +53,165 @@ export function AppGroupsShowcase({
   counts: Record<string, number>;
 }) {
   const [activeGroup, setActiveGroup] = useState<AppGroupKey | "all">("all");
+  const [faceStep, setFaceStep] = useState(0);
+  const [autoSpin, setAutoSpin] = useState(false);
+  const dragStartX = useRef<number | null>(null);
+
+  const faceCount = Math.max(1, groups.length);
+  const activeFaceIdx = ((faceStep % faceCount) + faceCount) % faceCount;
+
+  useEffect(() => {
+    if (!autoSpin) return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (reduced || document.documentElement.dataset.eco === "on") {
+      setAutoSpin(false);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (!document.hidden && document.documentElement.dataset.eco !== "on") {
+        setFaceStep((s) => s + 1);
+      }
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [autoSpin]);
+
+  function selectGroup(groupKey: AppGroupKey, idx: number) {
+    setFaceStep(idx);
+    setActiveGroup((prev) => (prev === groupKey ? "all" : groupKey));
+  }
+
+  function rotateBy(delta: number) {
+    setFaceStep((prev) => {
+      const next = prev + delta;
+      const idx = ((next % faceCount) + faceCount) % faceCount;
+      if (activeGroup !== "all" && groups[idx]) {
+        setActiveGroup(groups[idx].key);
+      }
+      return next;
+    });
+  }
 
   return (
     <>
+      {/* Khối Ứng dụng Đa diện 3D tương tác chạm / vuốt / xoay */}
+      <section className="poly-stage-card glass-panel" aria-label="Ứng dụng đa diện 3D và lối tắt nhập liệu nhanh">
+        <div className="poly-stage-head">
+          <div>
+            <span className="widget-eyebrow">ỨNG DỤNG ĐA DIỆN 3D · SPATIAL PRISM 8.0</span>
+            <h2 className="poly-stage-title">Xoay đa diện 3 nhóm ứng dụng</h2>
+          </div>
+          <div className="toolbar-row">
+            <button
+              type="button"
+              className="btn secondary poly-ctrl-btn"
+              onClick={() => rotateBy(-1)}
+              aria-label="Xoay đa diện sang mặt trước"
+            >
+              ◀ Xoay trái
+            </button>
+            <button
+              type="button"
+              className="btn secondary poly-ctrl-btn"
+              onClick={() => rotateBy(1)}
+              aria-label="Xoay đa diện sang mặt tiếp theo"
+            >
+              Xoay phải ▶
+            </button>
+            <button
+              type="button"
+              className={`btn secondary poly-ctrl-btn ${autoSpin ? "is-accent" : ""}`}
+              onClick={() => setAutoSpin((v) => !v)}
+              aria-pressed={autoSpin}
+            >
+              {autoSpin ? "Dừng xoay 3D" : "Tự xoay 3D"}
+            </button>
+          </div>
+        </div>
+
+        <div className="poly-stage-layout">
+          <div
+            className="poly-viewport"
+            onPointerDown={(e) => {
+              dragStartX.current = e.clientX;
+            }}
+            onPointerUp={(e) => {
+              if (dragStartX.current === null) return;
+              const dx = e.clientX - dragStartX.current;
+              dragStartX.current = null;
+              if (Math.abs(dx) > 36) rotateBy(dx < 0 ? 1 : -1);
+            }}
+            onPointerCancel={() => {
+              dragStartX.current = null;
+            }}
+          >
+            <div
+              className="poly-prism"
+              style={{ transform: `rotateY(${-faceStep * 120}deg)` }}
+            >
+              {groups.map((g, idx) => {
+                const faceItems = cards.filter((c) => c.group === g.key).slice(0, 4);
+                const isFront = activeFaceIdx === idx;
+                return (
+                  <div
+                    key={g.key}
+                    className={`poly-face poly-face-${idx} ${isFront ? "is-front" : ""}`}
+                  >
+                    <div className="poly-face-top">
+                      <span className="group-tile-icon">
+                        <GroupGlyph groupKey={g.key} />
+                      </span>
+                      <div>
+                        <strong>Mặt {idx + 1} · {g.label}</strong>
+                        <small>{g.badge}</small>
+                      </div>
+                    </div>
+                    <div className="poly-face-links">
+                      {faceItems.map((item) => (
+                        <Link key={item.key} href={item.href} className="poly-mini-link">
+                          <span>{item.title}</span>
+                          {item.countKey && counts[item.countKey] !== undefined && (
+                            <b className="num-tabular">{counts[item.countKey]}</b>
+                          )}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="poly-quick-entry">
+            <span className="widget-eyebrow">NHẬP LIỆU NHANH CHÓNG</span>
+            <p className="muted" style={{ margin: "4px 0 10px", fontSize: 13 }}>
+              Mở thẳng khung nhập mới &amp; bảng nhập nhanh nhiều dòng (Excel, Word .docx, PDF, ZIP, Clipboard, OCR).
+            </p>
+            <div className="poly-entry-grid">
+              <Link href="/dashboard/households#record-form" className="quick-glass-tile">
+                <span>+ Nhập nhanh Hộ dân</span>
+              </Link>
+              <Link href="/dashboard/military#record-form" className="quick-glass-tile">
+                <span>+ Nhập nhanh Quân sự</span>
+              </Link>
+              <Link href="/dashboard/land#record-form" className="quick-glass-tile">
+                <span>+ Nhập nhanh Đất đai</span>
+              </Link>
+              <Link href="/dashboard/documents#record-form" className="quick-glass-tile">
+                <span>+ Nhập nhanh Văn bản</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <nav className="home-groups home-groups-os" aria-label="Nhóm ứng dụng chính Smart OS">
-        {groups.map((g) => {
+        {groups.map((g, idx) => {
           const selected = activeGroup === g.key;
           return (
             <button
               key={g.key}
               type="button"
-              onClick={() => setActiveGroup((prev) => (prev === g.key ? "all" : g.key))}
+              onClick={() => selectGroup(g.key, idx)}
               className={`home-group-tab home-group-tile ${selected ? "is-selected" : ""}`}
               aria-pressed={selected}
             >
@@ -121,9 +269,10 @@ export function AppGroupsShowcase({
               {items.map((item) => {
                 const count = item.countKey ? counts[item.countKey] : null;
                 return (
-                  <Link key={item.key} href={item.href} className={`card-3d ${item.theme}`}>
+                  <Link key={item.key} href={item.href} className={`card-3d card-facet-3d ${item.theme}`}>
                     <span className="card-3d-bg" aria-hidden="true" />
                     <span className="card-3d-shine" aria-hidden="true" />
+                    <span className="card-facet-prism" aria-hidden="true" />
                     <div className="card-3d-top">
                       <span className="card-3d-icon">
                         <AppIcon name={item.icon} size={23} />
@@ -138,7 +287,7 @@ export function AppGroupsShowcase({
                     </div>
                     <div className="card-3d-foot">
                       <span>Mở toàn màn hình</span>
-                      <span className="motion-card-version">8.0 OS</span>
+                      <span className="motion-card-version">3D · 8.0</span>
                     </div>
                   </Link>
                 );

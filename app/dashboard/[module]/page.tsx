@@ -23,7 +23,7 @@ export default async function ModulePage({
   searchParams,
 }: {
   params: Promise<{ module: string }>;
-  searchParams: Promise<{ edit?: string | string[] }>;
+  searchParams: Promise<{ edit?: string | string[]; saved?: string; formError?: string }>;
 }) {
   const user = await currentUser();
   if (!user) redirect("/login");
@@ -33,7 +33,7 @@ export default async function ModulePage({
   const key = module as ModuleKey;
   const cfg = modules[key];
   const canEdit = ["ADMIN", "EDITOR"].includes(user.role);
-  const { edit } = await searchParams;
+  const { edit, saved, formError } = await searchParams;
   const model = (prisma as any)[cfg.model];
   const [rows, editing] = await Promise.all([
     model.findMany({ orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 200 }),
@@ -51,6 +51,16 @@ export default async function ModulePage({
         </div>
         {canEdit ? (
           <>
+            {saved === "1" && (
+              <div role="status" className="status-box ok" style={{ marginBottom: 12 }}>
+                Đã lưu hồ sơ thành công và ghi nhận nhật ký hệ thống.
+              </div>
+            )}
+            {typeof formError === "string" && formError && (
+              <div role="alert" className="status-box err" style={{ marginBottom: 12 }}>
+                {formError}
+              </div>
+            )}
             {edit && !editing && <p role="status">Không tìm thấy hồ sơ cần sửa.</p>}
             <form action={saveRecord.bind(null, key)} className="recordform" key={editing?.id ?? "new"}>
               {editing && <input type="hidden" name="id" value={editing.id} />}

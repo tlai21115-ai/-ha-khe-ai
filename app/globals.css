@@ -2579,3 +2579,229 @@ textarea:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   3D MULTI-FACETED POLYHEDRON STAGE & QUICK DROPZONE
+   ========================================================================== */
+.dropzone-box {
+  padding: 14px;
+  border-radius: 12px;
+  border: 2px dashed var(--line);
+  background: var(--surface);
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.dropzone-box.is-dragging {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.poly-stage-card {
+  margin-top: 16px;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+}
+
+.poly-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.poly-stage-title {
+  margin: 2px 0 0;
+  font-size: 18px;
+}
+
+.poly-ctrl-btn {
+  padding: 7px 12px;
+  font-size: 12.5px;
+  min-height: 36px;
+}
+
+.poly-ctrl-btn.is-accent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.poly-stage-layout {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 18px;
+  align-items: center;
+}
+
+.poly-viewport {
+  height: 228px;
+  perspective: 1100px;
+  -webkit-perspective: 1100px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+.poly-viewport:active {
+  cursor: grabbing;
+}
+
+.poly-prism {
+  position: relative;
+  width: min(320px, 86%);
+  height: 196px;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.poly-face {
+  position: absolute;
+  inset: 0;
+  padding: 14px 16px;
+  border-radius: 18px;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow:
+    0 16px 32px rgba(8, 22, 36, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  opacity: 0.45;
+  transition: opacity 0.35s ease;
+}
+
+.poly-face.is-front {
+  opacity: 1;
+}
+
+.poly-face-0 {
+  background: linear-gradient(145deg, #1d4ed8, #0284c7);
+  transform: rotateY(0deg) translateZ(105px);
+}
+
+.poly-face-1 {
+  background: linear-gradient(145deg, #059669, #0d9488);
+  transform: rotateY(120deg) translateZ(105px);
+}
+
+.poly-face-2 {
+  background: linear-gradient(145deg, #6d28d9, #7c3aed);
+  transform: rotateY(240deg) translateZ(105px);
+}
+
+.poly-face-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.poly-face-top strong {
+  display: block;
+  font-size: 15px;
+}
+
+.poly-face-top small {
+  font-size: 11.5px;
+  opacity: 0.9;
+}
+
+.poly-face-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.poly-mini-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: background-color 0.15s ease;
+}
+
+.poly-mini-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.poly-mini-link:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.poly-quick-entry {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.poly-entry-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.card-facet-3d {
+  box-shadow:
+    0 14px 30px rgba(8, 22, 32, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset -1px -1px 0 rgba(0, 0, 0, 0.18);
+}
+
+.card-facet-prism {
+  position: absolute;
+  top: -36px;
+  right: -36px;
+  width: 96px;
+  height: 96px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.26), transparent 65%);
+  transform: rotate(35deg);
+  pointer-events: none;
+}
+
+@media (max-width: 920px) {
+  .poly-stage-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .poly-prism {
+    width: min(272px, 90%);
+    height: 188px;
+  }
+  .poly-face-0 {
+    transform: rotateY(0deg) translateZ(88px);
+  }
+  .poly-face-1 {
+    transform: rotateY(120deg) translateZ(88px);
+  }
+  .poly-face-2 {
+    transform: rotateY(240deg) translateZ(88px);
+  }
+  .poly-entry-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+:root[data-eco="on"] .poly-prism {
+  transition: none;
+}
