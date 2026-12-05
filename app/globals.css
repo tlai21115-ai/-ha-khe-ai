@@ -2350,3 +2350,232 @@ textarea:focus-visible {
     width: auto;
   }
 }
+
+/* ==========================================================================
+   HÀ KHÊ AI 8.0 OFFICIAL · Multi-Source Studio, Smart Military & 12-Suite Grid
+   ========================================================================== */
+.import-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.import-tab-btn {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 36px;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  touch-action: manipulation;
+}
+
+.import-tab-btn.is-active {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border-color: transparent;
+  color: #fff;
+}
+
+.clipboard-box textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--input-bg);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.ocr-preview-img {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+  margin-top: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  object-fit: contain;
+}
+
+.drive-helper-box {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.preview-edit-wrap {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.preview-edit-table td {
+  padding: 6px;
+}
+
+.preview-edit-table input {
+  width: 100%;
+  min-width: 110px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+/* Smart Military 8.0 */
+.military-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.mil-kpi-num {
+  display: block;
+  margin-top: 4px;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.mil-schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mil-schedule-card {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mil-schedule-card p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  flex: 1;
+}
+
+.chip-btn.is-active-chip {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border-color: transparent;
+  color: #fff;
+  font-weight: 700;
+}
+
+/* 12 Strategic Modules · Smart Suite 8.0 */
+.smart-suite-box {
+  margin-top: 24px;
+}
+
+.smart-suite-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.smart-suite-summary::-webkit-details-marker {
+  display: none;
+}
+
+.smart-suite-summary div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.smart-suite-summary strong {
+  font-size: 16px;
+}
+
+.smart-suite-summary .muted {
+  font-size: 12.5px;
+}
+
+.smart-suite-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.smart-suite-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  touch-action: manipulation;
+}
+
+.smart-suite-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: 0 10px 22px rgba(15, 42, 34, 0.1);
+}
+
+.suite-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.suite-tile-no {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.smart-suite-tile strong {
+  font-size: 13.5px;
+}
+
+.smart-suite-tile p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+@media (max-width: 1024px) {
+  .military-kpi-grid,
+  .mil-schedule-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .smart-suite-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .military-kpi-grid,
+  .mil-schedule-grid,
+  .smart-suite-grid {
+    grid-template-columns: 1fr;
+  }
+}

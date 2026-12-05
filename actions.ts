@@ -1,61 +1,227 @@
 "use server";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { logout, requireEditor } from "@/lib/auth";
 import { modules, type Field, type ModuleKey } from "@/lib/modules";
-import { parseMultiSourceImport } from "@/exports/multi-source-import";
+import {
+  parseClipboardImport,
+  parseMultiSourceImport,
+  parseRowsMatrix,
+} from "@/exports/multi-source-import";
+
 const allowed = Object.keys(modules) as ModuleKey[];
-function parse(field:any, raw:FormDataEntryValue|null){
- const v=String(raw??"").trim(); if(!v)return null;
- if(field.type==="number"){const n=Number(v);if(!Number.isFinite(n))throw new Error("Giá trị số không hợp lệ");return n}
- if(field.type==="date"){const d=new Date(v);if(Number.isNaN(d.getTime()))throw new Error("Ngày không hợp lệ");return d}
- return v;
-}
-export async function saveRecord(key:string,formData:FormData){
- const user=await requireEditor();if(!allowed.includes(key as ModuleKey))throw new Error("Phân hệ không hợp lệ");
- const cfg=modules[key as ModuleKey];const data:any={};
- for(const f of cfg.fields){const value=parse(f,formData.get(f.key));if(f.required&&value===null)throw new Error(`Vui lòng nhập ${f.label}`);if(value===null && cfg.model==="socialPost" && f.key==="status"){data.status="DRAFT";continue}data[f.key]=value}
- const id=String(formData.get("id")||"");
- await prisma.$transaction(async tx=>{
- const model=(tx as any)[cfg.model];
- let record;
- if(id){record=await model.update({where:{id},data})}
- else {record=await model.create({data})}
- await tx.auditLog.create({data:{userId:user.id,action:id?"UPDATE":"CREATE",entity:cfg.model,entityId:record.id}});
- });
- revalidatePath(`/dashboard/${key}`);revalidatePath("/dashboard");
- if(id)redirect(`/dashboard/${key}`);
-}
-export async function deleteRecord(key:string,formData:FormData){
- const user=await requireEditor();if(!allowed.includes(key as ModuleKey))throw new Error("Phân hệ không hợp lệ");
- const cfg=modules[key as ModuleKey];const id=String(formData.get("id")||"");if(!id)throw new Error("Thiếu mã hồ sơ");
- await prisma.$transaction(async tx=>{
- // Block destructive household deletion until a verified recovery flow exists.
- if(cfg.model==="household")throw new Error("Chưa hỗ trợ xóa hộ gia đình an toàn. Hãy lưu trữ hồ sơ thay vì xóa.");
- await (tx as any)[cfg.model].delete({where:{id}});
- await tx.auditLog.create({data:{userId:user.id,action:"DELETE",entity:cfg.model,entityId:id}});
- });
- revalidatePath(`/dashboard/${key}`);revalidatePath("/dashboard");
+
+function parse(field: Field, raw: FormDataEntryValue | null) {
+  const v = String(raw ?? "").trim();
+  if (!v) return null;
+  if (field.type === "number") {
+    const n = Number(v);
+    if (!Number.isFinite(n)) throw new Error("Giá trị số không hợp lệ");
+    return n;
+  }
+  if (field.type === "date") {
+    const d = new Date(v);
+    if (Number.isNaN(d.getTime())) throw new Error("Ngày không hợp lệ");
+    return d;
+  }
+  return v;
 }
 
-export async function signOut(){await logout();redirect("/login")}
+export async function saveRecord(key: string, formData: FormData) {
+  const user = await requireEditor();
+  if (!allowed.includes(key as ModuleKey)) throw new Error("Phân hệ không hợp lệ");
+  const cfg = modules[key as ModuleKey];
+  const data: Record<string, unknown> = {};
+  for (const f of cfg.fields) {
+    const value = parse(f, formData.get(f.key));
+    if (f.required && value === null) throw new Error(`Vui lòng nhập ${f.label}`);
+    if (value === null && cfg.model === "socialPost" && f.key === "status") {
+      data.status = "DRAFT";
+      continue;
+    }
+    data[f.key] = value;
+  }
+  if (cfg.model === "militaryRecord") {
+    const residentId = String(formData.get("residentId") ?? "").trim();
+    data.residentId = residentId || null;
+  }
+  const id = String(formData.get("id") || "");
+  await prisma.$transaction(async (tx) => {
+    const model = (tx as any)[cfg.model];
+    let record;
+    if (id) {
+      record = await model.update({ where: { id }, data });
+    } else {
+      record = await model.create({ data });
+    }
+    await tx.auditLog.create({
+      data: {
+        userId: user.id,
+        action: id ? "UPDATE" : "CREATE",
+        entity: cfg.model,
+        entityId: record.id,
+      },
+    });
+  });
+  revalidatePath(`/dashboard/${key}`);
+  if (key === "households") revalidatePath("/dashboard/households");
+  if (key === "military") revalidatePath("/dashboard/military");
+  revalidatePath("/dashboard");
+  if (id) redirect(`/dashboard/${key}`);
+}
+
+export async function deleteRecord(key: string, formData: FormData) {
+  const user = await requireEditor();
+  if (!allowed.includes(key as ModuleKey)) throw new Error("Phân hệ không hợp lệ");
+  const cfg = modules[key as ModuleKey];
+  const id = String(formData.get("id") || "");
+  if (!id) throw new Error("Thiếu mã hồ sơ");
+  await prisma.$transaction(async (tx) => {
+    if (cfg.model === "household") {
+      throw new Error("Chưa hỗ trợ xóa hộ gia đình an toàn. Hãy lưu trữ hồ sơ thay vì xóa.");
+    }
+    await (tx as any)[cfg.model].delete({ where: { id } });
+    await tx.auditLog.create({
+      data: { userId: user.id, action: "DELETE", entity: cfg.model, entityId: id },
+    });
+  });
+  revalidatePath(`/dashboard/${key}`);
+  if (key === "military") revalidatePath("/dashboard/military");
+  revalidatePath("/dashboard");
+}
+
+export async function quickAddMilitaryFromResident(formData: FormData) {
+  const user = await requireEditor();
+  const residentId = String(formData.get("residentId") ?? "").trim();
+  if (!residentId) throw new Error("Thiếu mã nhân khẩu.");
+  const resident = await prisma.resident.findUnique({
+    where: { id: residentId },
+    include: { household: { select: { address: true, area: true, phone: true } } },
+  });
+  if (!resident) throw new Error("Không tìm thấy nhân khẩu.");
+
+  const existing = await prisma.militaryRecord.findFirst({
+    where: { residentId: resident.id },
+    select: { id: true },
+  });
+  if (!existing) {
+    const birthYear =
+      resident.birthDate && Number.isFinite(resident.birthDate.getTime())
+        ? resident.birthDate.getUTCFullYear()
+        : null;
+    const address = [resident.household.address, resident.household.area].filter(Boolean).join(", ") || null;
+    const reviewYear = new Date().getUTCFullYear() + 1;
+
+    await prisma.$transaction(async (tx) => {
+      const created = await tx.militaryRecord.create({
+        data: {
+          residentId: resident.id,
+          fullName: resident.fullName,
+          birthYear,
+          address,
+          phone: resident.household.phone ?? null,
+          category: "Nguồn tuyển quân (liên thông hộ dân)",
+          status: "Chờ rà soát nghiệp vụ",
+          reviewYear,
+          notes: "Liên thông từ danh sách nhân khẩu; cán bộ tự kiểm tra và cập nhật tình trạng pháp lý.",
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId: user.id,
+          action: "LINK_MILITARY_RESIDENT",
+          entity: "militaryRecord",
+          entityId: created.id,
+        },
+      });
+    });
+  }
+
+  revalidatePath("/dashboard/military");
+  revalidatePath("/dashboard");
+}
+
+export async function signOut() {
+  await logout();
+  redirect("/login");
+}
 
 export type ExcelImportResult = {
   ok: boolean;
-  mode: "preview" | "import";
+  mode: "preview" | "import" | "undo";
   message: string;
   validCount?: number;
   importedCount?: number;
   duplicateCount?: number;
   matchedHeaders?: string[];
   duplicateDetails?: string[];
+  previewRows?: Record<string, string>[];
+  previewFields?: { key: string; label: string }[];
+  undoToken?: string;
+  undoCount?: number;
   errors?: string[];
 };
 
 const MAX_IMPORT_FILES = 5;
 const MAX_IMPORT_FILE_BYTES = 4 * 1024 * 1024;
 const MAX_IMPORT_TOTAL_BYTES = 4 * 1024 * 1024;
+
+type UndoPayload = {
+  entity: string;
+  moduleKey?: string;
+  householdId?: string;
+  ids: string[];
+  exp: number;
+};
+
+function undoSecret(): string {
+  const s = process.env.AUTH_SECRET;
+  if (!s || s.length < 16) {
+    throw new Error("Thiếu cấu hình AUTH_SECRET để ký mã hoàn tác.");
+  }
+  return s;
+}
+
+function signUndoToken(payload: UndoPayload): string {
+  const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const sig = createHmac("sha256", undoSecret())
+    .update("hakhe-undo-v1:" + encoded)
+    .digest("base64url");
+  return `${encoded}.${sig}`;
+}
+
+function verifyUndoToken(token: string): UndoPayload | null {
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  const expected = createHmac("sha256", undoSecret())
+    .update("hakhe-undo-v1:" + encoded)
+    .digest("base64url");
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as UndoPayload;
+    if (!parsed || !Array.isArray(parsed.ids) || parsed.ids.length === 0) return null;
+    if (typeof parsed.exp !== "number" || Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function serializePreviewRow(record: Record<string, unknown>, fields: readonly Field[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const field of fields) {
+    const val = record[field.key];
+    if (val == null) out[field.key] = "";
+    else if (val instanceof Date && Number.isFinite(val.getTime())) out[field.key] = val.toISOString().slice(0, 10);
+    else out[field.key] = String(val);
+  }
+  return out;
+}
 
 function normKeyPart(value: unknown): string {
   if (value instanceof Date && Number.isFinite(value.getTime())) {
@@ -141,6 +307,79 @@ function recordFingerprint(record: Record<string, unknown>) {
   );
 }
 
+export async function undoImportBatchAction(undoToken: string): Promise<ExcelImportResult> {
+  try {
+    const user = await requireEditor();
+    const payload = verifyUndoToken(undoToken);
+    if (!payload) {
+      return {
+        ok: false,
+        mode: "undo",
+        message: "Mã hoàn tác đã hết hạn (quá 30 phút) hoặc không hợp lệ.",
+      };
+    }
+
+    let removed = 0;
+    await prisma.$transaction(async (tx) => {
+      if (payload.entity === "household") {
+        // Only undo freshly imported empty households (never touch households that already have members)
+        const res = await tx.household.deleteMany({
+          where: { id: { in: payload.ids }, members: { none: {} } },
+        });
+        removed = res.count;
+      } else if (payload.entity === "resident") {
+        const res = await tx.resident.deleteMany({
+          where: {
+            id: { in: payload.ids },
+            ...(payload.householdId ? { householdId: payload.householdId } : {}),
+          },
+        });
+        removed = res.count;
+      } else {
+        const allowedModels = new Set([
+          "militaryRecord",
+          "youthMember",
+          "landRecord",
+          "socialAccount",
+          "socialPost",
+          "documentRecord",
+        ]);
+        if (!allowedModels.has(payload.entity)) {
+          throw new Error("Phân hệ hoàn tác không hợp lệ.");
+        }
+        const res = await (tx as any)[payload.entity].deleteMany({
+          where: { id: { in: payload.ids } },
+        });
+        removed = res.count;
+      }
+
+      await tx.auditLog.create({
+        data: {
+          userId: user.id,
+          action: "UNDO_IMPORT",
+          entity: payload.entity,
+          entityId: `removed:${removed}`,
+        },
+      });
+    });
+
+    if (payload.moduleKey) revalidatePath(`/dashboard/${payload.moduleKey}`);
+    if (payload.householdId) revalidatePath(`/dashboard/households/${payload.householdId}`);
+    revalidatePath("/dashboard/households");
+    revalidatePath("/dashboard/military");
+    revalidatePath("/dashboard");
+
+    return {
+      ok: true,
+      mode: "undo",
+      message: `Đã hoàn tác an toàn ${removed} bản ghi vừa nhập. Dữ liệu cũ trước đó được giữ nguyên 100%.`,
+    };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "Không thể hoàn tác.";
+    return { ok: false, mode: "undo", message: `Lỗi hoàn tác: ${msg}` };
+  }
+}
+
 export async function importExcelAction(
   key: string,
   _prev: ExcelImportResult | null,
@@ -156,48 +395,80 @@ export async function importExcelAction(
       return {
         ok: false,
         mode,
-        message: "Vui lòng kiểm tra tệp và đánh dấu xác nhận trước khi lưu vào hệ thống.",
+        message: "Vui lòng kiểm tra dữ liệu và đánh dấu xác nhận trước khi lưu vào hệ thống.",
       };
     }
+
     const cfg = modules[key as ModuleKey];
+    const editedRowsRaw = String(formData.get("editedRowsJson") ?? "").trim();
+    const clipboardText = String(formData.get("clipboardText") ?? "").trim();
     const values = formData.getAll("excelFile");
     const files = values.filter((value): value is File => value instanceof File && value.size > 0);
-    if (!files.length) {
-      return { ok: false, mode, message: "Vui lòng chọn ít nhất một tệp dữ liệu hợp lệ." };
-    }
-    if (files.length > MAX_IMPORT_FILES) {
-      return { ok: false, mode, message: `Mỗi lượt chỉ chọn tối đa ${MAX_IMPORT_FILES} tệp.` };
-    }
-    if (files.some((file) => file.size > MAX_IMPORT_FILE_BYTES)) {
-      return { ok: false, mode, message: "Mỗi tệp không được vượt quá 4 MB." };
-    }
-    if (files.reduce((sum, file) => sum + file.size, 0) > MAX_IMPORT_TOTAL_BYTES) {
-      return { ok: false, mode, message: "Tổng dung lượng các tệp không được vượt quá 4 MB." };
-    }
 
     const records: Record<string, unknown>[] = [];
     const errors: string[] = [];
     const matchedHeaderSet = new Set<string>();
     let totalRows = 0;
+    let sourceLabel = "";
 
-    for (const file of files) {
-      const parsed = await parseMultiSourceImport(
-        file.name,
-        await file.arrayBuffer(),
-        cfg.fields,
-        cfg.model
-      );
-      totalRows += parsed.totalRows;
+    if (mode === "import" && editedRowsRaw) {
+      let editedArray: Record<string, unknown>[];
+      try {
+        editedArray = JSON.parse(editedRowsRaw);
+        if (!Array.isArray(editedArray)) throw new Error("Dữ liệu chỉnh sửa không hợp lệ.");
+      } catch {
+        return { ok: false, mode, message: "Dữ liệu bảng xem trước không hợp lệ. Hãy kiểm tra lại tệp." };
+      }
+      if (editedArray.length === 0) {
+        return { ok: false, mode, message: "Không còn dòng nào trong bảng xem trước để lưu." };
+      }
+      const parsed = await parseRowsMatrix(editedArray, cfg.fields, cfg.model);
+      totalRows = parsed.totalRows;
       records.push(...parsed.records);
       for (const h of parsed.matchedHeaders ?? []) matchedHeaderSet.add(h);
-      errors.push(...parsed.errors.map((error) => `${file.name}: ${error}`));
-      if (totalRows > 500) {
-        errors.push("Tổng số dòng dữ liệu trong một lượt nhập không được vượt quá 500.");
-        break;
+      errors.push(...parsed.errors);
+      sourceLabel = "bảng đã chỉnh sửa";
+    } else if (clipboardText) {
+      const parsed = await parseClipboardImport(clipboardText, cfg.fields, cfg.model);
+      totalRows = parsed.totalRows;
+      records.push(...parsed.records);
+      for (const h of parsed.matchedHeaders ?? []) matchedHeaderSet.add(h);
+      errors.push(...parsed.errors);
+      sourceLabel = "Clipboard / OCR cục bộ";
+    } else {
+      if (!files.length) {
+        return { ok: false, mode, message: "Vui lòng chọn tệp dữ liệu hoặc dán nội dung vào tab Clipboard/OCR." };
       }
+      if (files.length > MAX_IMPORT_FILES) {
+        return { ok: false, mode, message: `Mỗi lượt chỉ chọn tối đa ${MAX_IMPORT_FILES} tệp.` };
+      }
+      if (files.some((file) => file.size > MAX_IMPORT_FILE_BYTES)) {
+        return { ok: false, mode, message: "Mỗi tệp không được vượt quá 4 MB." };
+      }
+      if (files.reduce((sum, file) => sum + file.size, 0) > MAX_IMPORT_TOTAL_BYTES) {
+        return { ok: false, mode, message: "Tổng dung lượng các tệp không được vượt quá 4 MB." };
+      }
+      for (const file of files) {
+        const parsed = await parseMultiSourceImport(
+          file.name,
+          await file.arrayBuffer(),
+          cfg.fields,
+          cfg.model
+        );
+        totalRows += parsed.totalRows;
+        records.push(...parsed.records);
+        for (const h of parsed.matchedHeaders ?? []) matchedHeaderSet.add(h);
+        errors.push(...parsed.errors.map((error) => `${file.name}: ${error}`));
+        if (totalRows > 500) {
+          errors.push("Tổng số dòng dữ liệu trong một lượt nhập không được vượt quá 500.");
+          break;
+        }
+      }
+      sourceLabel = `${files.length} tệp`;
     }
 
     const matchedHeaders = Array.from(matchedHeaderSet);
+    const previewFields = cfg.fields.map((f) => ({ key: f.key, label: f.label }));
 
     if (errors.length > 0) {
       return {
@@ -206,14 +477,13 @@ export async function importExcelAction(
         validCount: records.length,
         matchedHeaders,
         errors: errors.slice(0, 20),
-        message: `Phát hiện ${errors.length} vấn đề (đọc được ${records.length}/${totalRows} dòng). Hãy sửa tệp rồi kiểm tra lại; chưa có dữ liệu nào được lưu.`,
+        message: `Phát hiện ${errors.length} vấn đề (đọc được ${records.length}/${totalRows} dòng). Hãy sửa rồi kiểm tra lại; chưa có dữ liệu nào được lưu.`,
       };
     }
     if (records.length === 0) {
-      return { ok: false, mode, matchedHeaders, message: "Không có dòng dữ liệu hợp lệ trong các tệp đã chọn." };
+      return { ok: false, mode, matchedHeaders, message: "Không có dòng dữ liệu hợp lệ nào." };
     }
 
-    // Check duplicates against BOTH existing database records AND within uploaded files
     const existingRows: Record<string, unknown>[] = await (prisma as any)[cfg.model].findMany({
       take: 5000,
     });
@@ -245,7 +515,7 @@ export async function importExcelAction(
       if (seenInBatch.has(fp) || bKeys.some((k) => seenInBatch.has(k))) {
         inFileDupCount++;
         if (duplicateDetails.length < 15) {
-          duplicateDetails.push(`Bản ghi #${idx + 1} (${label}): trùng lặp ngay trong tệp tải lên.`);
+          duplicateDetails.push(`Bản ghi #${idx + 1} (${label}): trùng lặp ngay trong nguồn nhập.`);
         }
         continue;
       }
@@ -264,19 +534,27 @@ export async function importExcelAction(
         duplicateCount,
         matchedHeaders,
         duplicateDetails,
-        message: `Đã kiểm tra ${files.length} tệp: ${uniqueRecords.length} bản ghi mới hợp lệ${duplicateCount ? `, phát hiện ${duplicateCount} bản ghi trùng (${existingDupCount} đã có trong hệ thống, ${inFileDupCount} trùng trong tệp) sẽ bỏ qua` : ""}. Chưa lưu dữ liệu.`,
+        previewFields,
+        previewRows: uniqueRecords.slice(0, 100).map((r) => serializePreviewRow(r, cfg.fields)),
+        message: `Đã kiểm tra từ ${sourceLabel}: ${uniqueRecords.length} bản ghi mới hợp lệ${duplicateCount ? `, phát hiện ${duplicateCount} bản ghi trùng (${existingDupCount} đã có trong hệ thống, ${inFileDupCount} trùng trong nguồn) sẽ bỏ qua` : ""}. Bạn có thể chỉnh sửa trực tiếp bên dưới trước khi xác nhận lưu.`,
       };
     }
 
     let importedCount = 0;
+    const createdIds: string[] = [];
     if (uniqueRecords.length > 0) {
+      const prepared = uniqueRecords.map((r) => {
+        const id = randomUUID();
+        createdIds.push(id);
+        return { id, ...r };
+      });
       await prisma.$transaction(async (tx) => {
         const model = (tx as any)[cfg.model];
         const res = await model.createMany({
-          data: uniqueRecords,
+          data: prepared,
           skipDuplicates: true,
         });
-        importedCount = res?.count ?? uniqueRecords.length;
+        importedCount = res?.count ?? prepared.length;
         await tx.auditLog.create({
           data: {
             userId: user.id,
@@ -288,9 +566,21 @@ export async function importExcelAction(
       });
     }
 
+    const undoToken =
+      importedCount > 0
+        ? signUndoToken({
+            entity: cfg.model,
+            moduleKey: key,
+            ids: createdIds,
+            exp: Date.now() + 30 * 60 * 1000,
+          })
+        : undefined;
+
     revalidatePath(`/dashboard/${key}`);
     if (key === "households") revalidatePath("/dashboard/households");
+    if (key === "military") revalidatePath("/dashboard/military");
     revalidatePath("/dashboard");
+
     return {
       ok: true,
       mode: "import",
@@ -298,14 +588,15 @@ export async function importExcelAction(
       duplicateCount,
       matchedHeaders,
       duplicateDetails,
-      message: `Đã nhập ${importedCount} bản ghi mới từ ${files.length} tệp vào phân hệ "${cfg.title}"${duplicateCount ? `; đã bỏ qua ${duplicateCount} bản ghi trùng (bảo toàn dữ liệu cũ)` : ""}.`,
+      undoToken,
+      undoCount: importedCount,
+      message: `Đã nhập ${importedCount} bản ghi mới từ ${sourceLabel} vào phân hệ "${cfg.title}"${duplicateCount ? `; đã bỏ qua ${duplicateCount} bản ghi trùng (bảo toàn dữ liệu cũ)` : ""}.`,
     };
   } catch (error) {
-    const msg = error instanceof Error ? error.message : "Không thể đọc tệp.";
+    const msg = error instanceof Error ? error.message : "Không thể đọc dữ liệu.";
     return { ok: false, mode, message: `Lỗi xử lý dữ liệu: ${msg}` };
   }
 }
-
 
 const householdMemberImportFields = [
   { key: "fullName", label: "Họ và tên", required: true },
@@ -325,9 +616,10 @@ function normalizePersonKey(value: unknown) {
 }
 
 function householdMemberKey(record: Record<string, unknown>) {
-  const birthDate = record.birthDate instanceof Date
-    ? record.birthDate.toISOString().slice(0, 10)
-    : "";
+  const birthDate =
+    record.birthDate instanceof Date && Number.isFinite(record.birthDate.getTime())
+      ? record.birthDate.toISOString().slice(0, 10)
+      : "";
   return [
     normalizePersonKey(record.fullName),
     birthDate,
@@ -348,7 +640,7 @@ export async function importHouseholdMembersAction(
       return {
         ok: false,
         mode,
-        message: "Vui lòng kiểm tra tệp và đánh dấu xác nhận đúng hộ trước khi lưu thành viên.",
+        message: "Vui lòng kiểm tra dữ liệu và đánh dấu xác nhận đúng hộ trước khi lưu thành viên.",
       };
     }
     const household = await prisma.household.findUnique({
@@ -359,39 +651,65 @@ export async function importHouseholdMembersAction(
       return { ok: false, mode, message: "Không tìm thấy hộ gia đình cần nhập." };
     }
 
-    const files = formData.getAll("excelFile").filter(
-      (value): value is File => value instanceof File && value.size > 0
-    );
-    if (!files.length) {
-      return { ok: false, mode, message: "Vui lòng chọn ít nhất một tệp dữ liệu hợp lệ." };
-    }
-    if (files.length > MAX_IMPORT_FILES) {
-      return { ok: false, mode, message: `Mỗi lượt chỉ chọn tối đa ${MAX_IMPORT_FILES} tệp.` };
-    }
-    if (files.some((file) => file.size > MAX_IMPORT_FILE_BYTES)) {
-      return { ok: false, mode, message: "Mỗi tệp không được vượt quá 4 MB." };
-    }
-    if (files.reduce((sum, file) => sum + file.size, 0) > MAX_IMPORT_TOTAL_BYTES) {
-      return { ok: false, mode, message: "Tổng dung lượng các tệp không được vượt quá 4 MB." };
-    }
+    const editedRowsRaw = String(formData.get("editedRowsJson") ?? "").trim();
+    const clipboardText = String(formData.get("clipboardText") ?? "").trim();
+    const files = formData
+      .getAll("excelFile")
+      .filter((value): value is File => value instanceof File && value.size > 0);
 
     const records: Record<string, unknown>[] = [];
     const errors: string[] = [];
     const matchedHeaderSet = new Set<string>();
     let totalRows = 0;
-    for (const file of files) {
-      const parsed = await parseMultiSourceImport(
-        file.name,
-        await file.arrayBuffer(),
-        householdMemberImportFields,
-        "resident"
-      );
-      totalRows += parsed.totalRows;
+
+    if (mode === "import" && editedRowsRaw) {
+      let editedArray: Record<string, unknown>[];
+      try {
+        editedArray = JSON.parse(editedRowsRaw);
+        if (!Array.isArray(editedArray)) throw new Error("Dữ liệu chỉnh sửa không hợp lệ.");
+      } catch {
+        return { ok: false, mode, message: "Dữ liệu bảng thành viên không hợp lệ." };
+      }
+      const parsed = await parseRowsMatrix(editedArray, householdMemberImportFields, "resident");
+      totalRows = parsed.totalRows;
       records.push(...parsed.records);
       for (const h of parsed.matchedHeaders ?? []) matchedHeaderSet.add(h);
-      errors.push(...parsed.errors.map((error) => `${file.name}: ${error}`));
+      errors.push(...parsed.errors);
+    } else if (clipboardText) {
+      const parsed = await parseClipboardImport(clipboardText, householdMemberImportFields, "resident");
+      totalRows = parsed.totalRows;
+      records.push(...parsed.records);
+      for (const h of parsed.matchedHeaders ?? []) matchedHeaderSet.add(h);
+      errors.push(...parsed.errors);
+    } else {
+      if (!files.length) {
+        return { ok: false, mode, message: "Vui lòng chọn tệp dữ liệu hoặc dán bảng thành viên vào tab Clipboard/OCR." };
+      }
+      if (files.length > MAX_IMPORT_FILES) {
+        return { ok: false, mode, message: `Mỗi lượt chỉ chọn tối đa ${MAX_IMPORT_FILES} tệp.` };
+      }
+      if (files.some((file) => file.size > MAX_IMPORT_FILE_BYTES)) {
+        return { ok: false, mode, message: "Mỗi tệp không được vượt quá 4 MB." };
+      }
+      if (files.reduce((sum, file) => sum + file.size, 0) > MAX_IMPORT_TOTAL_BYTES) {
+        return { ok: false, mode, message: "Tổng dung lượng các tệp không được vượt quá 4 MB." };
+      }
+      for (const file of files) {
+        const parsed = await parseMultiSourceImport(
+          file.name,
+          await file.arrayBuffer(),
+          householdMemberImportFields,
+          "resident"
+        );
+        totalRows += parsed.totalRows;
+        records.push(...parsed.records);
+        for (const h of parsed.matchedHeaders ?? []) matchedHeaderSet.add(h);
+        errors.push(...parsed.errors.map((error) => `${file.name}: ${error}`));
+      }
     }
+
     const matchedHeaders = Array.from(matchedHeaderSet);
+    const previewFields = householdMemberImportFields.map((f) => ({ key: f.key, label: f.label }));
 
     if (totalRows > 500) errors.push("Tổng số dòng dữ liệu trong một lượt nhập không được vượt quá 500.");
     for (const [index, record] of records.entries()) {
@@ -415,7 +733,7 @@ export async function importHouseholdMembersAction(
       };
     }
     if (!records.length) {
-      return { ok: false, mode, matchedHeaders, message: "Không có bản ghi thành viên hợp lệ trong các tệp đã chọn." };
+      return { ok: false, mode, matchedHeaders, message: "Không có bản ghi thành viên hợp lệ nào." };
     }
 
     const existing = await prisma.resident.findMany({
@@ -442,7 +760,7 @@ export async function importHouseholdMembersAction(
       if (batchSet.has(k)) {
         inFileDup++;
         if (duplicateDetails.length < 15) {
-          duplicateDetails.push(`Thành viên #${idx + 1} (${name}): trùng lặp ngay trong tệp tải lên.`);
+          duplicateDetails.push(`Thành viên #${idx + 1} (${name}): trùng lặp ngay trong nguồn tải lên.`);
         }
         continue;
       }
@@ -459,21 +777,30 @@ export async function importHouseholdMembersAction(
         duplicateCount,
         matchedHeaders,
         duplicateDetails,
-        message: `Hộ ${household.headName}: ${uniqueRecords.length} thành viên mới sẵn sàng nhập${duplicateCount ? `; phát hiện ${duplicateCount} bản ghi trùng (${existingDup} đã có trong hộ, ${inFileDup} trùng trong tệp) sẽ bỏ qua` : ""}. Chưa lưu dữ liệu.`,
+        previewFields,
+        previewRows: uniqueRecords
+          .slice(0, 100)
+          .map((r) => serializePreviewRow(r, householdMemberImportFields)),
+        message: `Hộ ${household.headName}: ${uniqueRecords.length} thành viên mới sẵn sàng nhập${duplicateCount ? `; phát hiện ${duplicateCount} bản ghi trùng (${existingDup} đã có trong hộ, ${inFileDup} trùng trong nguồn) sẽ bỏ qua` : ""}. Chưa lưu dữ liệu.`,
       };
     }
 
+    const createdIds: string[] = [];
     if (uniqueRecords.length) {
+      const prepared = uniqueRecords.map((record) => {
+        const id = randomUUID();
+        createdIds.push(id);
+        return {
+          id,
+          householdId,
+          fullName: String(record.fullName),
+          birthDate: record.birthDate instanceof Date ? record.birthDate : null,
+          gender: record.gender == null ? null : String(record.gender),
+          relationship: record.relationship == null ? null : String(record.relationship),
+        };
+      });
       await prisma.$transaction(async (tx) => {
-        const created = await tx.resident.createMany({
-          data: uniqueRecords.map((record) => ({
-            householdId,
-            fullName: String(record.fullName),
-            birthDate: record.birthDate instanceof Date ? record.birthDate : null,
-            gender: record.gender == null ? null : String(record.gender),
-            relationship: record.relationship == null ? null : String(record.relationship),
-          })),
-        });
+        const created = await tx.resident.createMany({ data: prepared });
         await tx.auditLog.create({
           data: {
             userId: user.id,
@@ -485,20 +812,32 @@ export async function importHouseholdMembersAction(
       });
     }
 
+    const undoToken =
+      createdIds.length > 0
+        ? signUndoToken({
+            entity: "resident",
+            householdId,
+            ids: createdIds,
+            exp: Date.now() + 30 * 60 * 1000,
+          })
+        : undefined;
+
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/households");
     revalidatePath(`/dashboard/households/${householdId}`);
     return {
       ok: true,
       mode,
-      importedCount: uniqueRecords.length,
+      importedCount: createdIds.length,
       duplicateCount,
       matchedHeaders,
       duplicateDetails,
-      message: `Đã nhập ${uniqueRecords.length} thành viên mới vào hộ ${household.headName}${duplicateCount ? `; bỏ qua ${duplicateCount} bản ghi trùng` : ""}.`,
+      undoToken,
+      undoCount: createdIds.length,
+      message: `Đã nhập ${createdIds.length} thành viên mới vào hộ ${household.headName}${duplicateCount ? `; bỏ qua ${duplicateCount} bản ghi trùng` : ""}.`,
     };
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Không thể đọc các tệp.";
+    const message = error instanceof Error ? error.message : "Không thể đọc dữ liệu.";
     return { ok: false, mode, message: `Lỗi nhập thành viên: ${message}` };
   }
 }

@@ -10,6 +10,7 @@ import { CommandCenterMotion } from "@/app/components/CommandCenterMotion";
 import { AppGroupsShowcase } from "@/app/components/AppGroupsShowcase";
 import { AiOrb3D } from "@/app/components/AiOrb3D";
 import { SmartGreeting } from "@/app/components/SmartGreeting";
+import { SmartSuiteGrid } from "@/app/components/SmartSuiteGrid";
 
 function birthDate(query: string) {
   const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(query);
@@ -346,6 +347,8 @@ export default async function Dashboard({
       />
 
       <AppGroupsShowcase groups={APP_GROUPS} cards={APP_CARDS} counts={counts} />
+
+      <SmartSuiteGrid />
     </CommandCenterMotion>
   );
 }

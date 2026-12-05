@@ -51,13 +51,17 @@ export default async function SettingsPage() {
 
         <div className="card">
           <div className="sectionhead">
-            <h2>Trạng thái bảo mật hệ thống</h2>
-            <span className="pill">3.0 PROFESSIONAL</span>
+            <h2>Trạng thái bảo mật &amp; Smart Update Center</h2>
+            <span className="pill" translate="no">8.0.0 OFFICIAL</span>
           </div>
           <ul className="stat-list">
             <li>
-              <span>Cơ sở dữ liệu PostgreSQL</span>
-              <strong>{process.env.DATABASE_URL ? "Đã cấu hình" : "Chưa cấu hình"}</strong>
+              <span>Phiên bản hệ sinh thái</span>
+              <strong>HÀ KHÊ AI 8.0.0 OFFICIAL (Smart Suite)</strong>
+            </li>
+            <li>
+              <span>Cơ sở dữ liệu PostgreSQL / Supabase</span>
+              <strong>{process.env.DATABASE_URL ? "Đã cấu hình (Bảo toàn dữ liệu)" : "Chưa cấu hình"}</strong>
             </li>
             <li>
               <span>Khóa phiên JWT (HS256)</span>

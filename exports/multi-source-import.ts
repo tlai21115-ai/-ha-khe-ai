@@ -1,3 +1,4 @@
+import { inflateSync } from "node:zlib";
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import type { Field } from "@/lib/modules";
@@ -5,6 +6,8 @@ import { parseWorkbookImport, type ParsedImportResult } from "@/exports/workbook
 
 const MAX_ROWS = 500;
 const MAX_DOCX_XML_BYTES = 8 * 1024 * 1024;
+const MAX_ZIP_UNCOMPRESSED_BYTES = 8 * 1024 * 1024;
+const MAX_ZIP_FILES = 5;
 const MAX_TEXT_BYTES = 5 * 1024 * 1024;
 
 function decodeText(bytes: ArrayBuffer): string {
@@ -48,7 +51,7 @@ function parseDelimited(text: string, ext: string): string[][] {
     .map((value) => ({ value, count: countOutsideQuotes(firstLine, value) }))
     .sort((a, b) => b.count - a.count)[0];
   if (!delimiter || delimiter.count === 0) {
-    throw new Error("Không nhận diện được dấu phân cách cột. Hãy dùng CSV/TSV có hàng tiêu đề.");
+    throw new Error("Không nhận diện được dấu phân cách cột. Hãy dùng bảng có hàng đầu là tiêu đề cột (phân cách bằng Tab, dấu phẩy, chấm phẩy hoặc |).");
   }
 
   const rows: string[][] = [];
@@ -143,7 +146,7 @@ function cellText(value: unknown): string {
   return String(value);
 }
 
-async function parseRows(
+export async function parseRowsMatrix(
   rows: Array<string[] | Record<string, unknown>>,
   fields: readonly Field[],
   modelName: string
@@ -187,8 +190,7 @@ function isLegacyOleMagic(bytes: ArrayBuffer): boolean {
 function extractWordCellText(cellXml: string): string {
   const paragraphs = [...cellXml.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)];
   const parts = paragraphs.map((paragraph) => {
-    const normalized = paragraph[1]
-      .replace(/<w:(?:br|cr|tab)\b[^>]*\/?>/g, "<w:t> </w:t>");
+    const normalized = paragraph[1].replace(/<w:(?:br|cr|tab)\b[^>]*\/?>/g, "<w:t> </w:t>");
     return [...normalized.matchAll(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g)]
       .map((part) => decodeXml(part[1]))
       .join("");
@@ -249,7 +251,7 @@ async function parseWordDocument(
       }
     }
     if (rows.length < 2) continue;
-    const result = await parseRows(rows, fields, modelName);
+    const result = await parseRowsMatrix(rows, fields, modelName);
     if (result.errors.some((error) => error.includes("Không nhận diện được tiêu đề cột"))) {
       headerError = result.errors[0];
       continue;
@@ -263,6 +265,207 @@ async function parseWordDocument(
   };
 }
 
+function unescapePdfString(raw: string): string {
+  return raw
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "\n")
+    .replace(/\\t/g, "\t")
+    .replace(/\\\(/g, "(")
+    .replace(/\\\)/g, ")")
+    .replace(/\\\\/g, "\\");
+}
+
+function extractPdfTextLines(bytes: ArrayBuffer): string[] {
+  const buf = Buffer.from(bytes);
+  const latin = buf.toString("latin1");
+  if (!latin.startsWith("%PDF-")) {
+    throw new Error("Tệp không có định dạng PDF hợp lệ.");
+  }
+
+  const chunks: string[] = [];
+  const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  let match: RegExpExecArray | null;
+  while ((match = streamRegex.exec(latin)) !== null) {
+    const rawStr = match[1];
+    const startIdx = match.index + match[0].indexOf(rawStr);
+    const slice = buf.subarray(startIdx, startIdx + rawStr.length);
+    let content = rawStr;
+    try {
+      const inflated = inflateSync(slice);
+      content = inflated.toString("utf8");
+    } catch {
+      // Stream is not FlateDecode compressed; use raw latin1 content
+    }
+    if (content.includes("BT") && content.includes("ET")) {
+      chunks.push(content);
+    }
+    if (chunks.length > 60) break;
+  }
+
+  const lines: string[] = [];
+  for (const chunk of chunks) {
+    const btBlocks = chunk.match(/BT[\s\S]*?ET/g) ?? [];
+    for (const block of btBlocks) {
+      const tokens: string[] = [];
+      const litMatches = block.matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj|\[([\s\S]*?)\]\s*TJ/g);
+      for (const m of litMatches) {
+        if (m[1] !== undefined) {
+          tokens.push(unescapePdfString(m[1]));
+        } else if (m[2] !== undefined) {
+          const parts = [...m[2].matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)/g)].map((p) =>
+            unescapePdfString(p[1])
+          );
+          if (parts.length) tokens.push(parts.join(""));
+        }
+      }
+      const joined = tokens.join("\n").trim();
+      if (joined) {
+        for (const l of joined.split(/\r?\n/)) {
+          const clean = l.trim();
+          if (clean) lines.push(clean);
+        }
+      }
+    }
+  }
+  return lines;
+}
+
+async function parsePdfDocument(
+  bytes: ArrayBuffer,
+  fields: readonly Field[],
+  modelName: string
+): Promise<ParsedImportResult> {
+  const lines = extractPdfTextLines(bytes);
+  if (lines.length < 2) {
+    return {
+      records: [],
+      errors: [
+        "PDF không có lớp văn bản bảng biểu có thể tách trực tiếp (thường là PDF ảnh quét). Hãy dùng tab 'Ảnh & OCR cục bộ' hoặc sao chép bảng và dán vào tab 'Clipboard'.",
+      ],
+      totalRows: 0,
+    };
+  }
+  const text = lines.join("\n");
+  try {
+    const rows = parseDelimited(text, "txt");
+    if (rows.length >= 2) {
+      return parseRowsMatrix(rows, fields, modelName);
+    }
+  } catch {
+    // Try multi-space tabular split for plain PDF text tables
+  }
+  const spaceRows = lines
+    .map((line) => line.split(/\s{2,}/).map((c) => c.trim()))
+    .filter((cols) => cols.length >= 2);
+  if (spaceRows.length < 2) {
+    return {
+      records: [],
+      errors: [
+        "Không tách được cột bảng từ tệp PDF này. Hãy xuất từ Word/Excel thành .docx/.xlsx hoặc dán nội dung bảng vào tab 'Clipboard'.",
+      ],
+      totalRows: 0,
+    };
+  }
+  return parseRowsMatrix(spaceRows, fields, modelName);
+}
+
+async function parseZipArchive(
+  bytes: ArrayBuffer,
+  fields: readonly Field[],
+  modelName: string
+): Promise<ParsedImportResult> {
+  const archive = await JSZip.loadAsync(bytes);
+  const supportedExts = new Set(["xlsx", "csv", "tsv", "txt", "json", "xml", "docx", "pdf"]);
+  const entries = Object.values(archive.files).filter((entry) => {
+    if (entry.dir) return false;
+    if (entry.name.startsWith("__MACOSX/") || entry.name.split("/").some((p) => p.startsWith("."))) {
+      return false;
+    }
+    const ext = entry.name.split(".").pop()?.toLowerCase() ?? "";
+    return supportedExts.has(ext);
+  });
+
+  if (!entries.length) {
+    return {
+      records: [],
+      errors: [
+        "Tệp ZIP không chứa tệp dữ liệu hợp lệ nào (hỗ trợ .xlsx, .docx, .pdf, .csv, .tsv, .txt, .json, .xml).",
+      ],
+      totalRows: 0,
+    };
+  }
+  if (entries.length > MAX_ZIP_FILES) {
+    return {
+      records: [],
+      errors: [`Tệp ZIP chứa quá ${MAX_ZIP_FILES} tệp dữ liệu. Hãy tách nhỏ tối đa ${MAX_ZIP_FILES} tệp mỗi lượt.`],
+      totalRows: 0,
+    };
+  }
+
+  const records: Record<string, unknown>[] = [];
+  const errors: string[] = [];
+  const headerSet = new Set<string>();
+  let totalRows = 0;
+  let totalBytes = 0;
+
+  for (const entry of entries) {
+    const u8 = await entry.async("uint8array");
+    totalBytes += u8.byteLength;
+    if (totalBytes > MAX_ZIP_UNCOMPRESSED_BYTES) {
+      errors.push("Tổng dung lượng giải nén ZIP vượt quá giới hạn an toàn 8 MB.");
+      break;
+    }
+    const sub = await parseMultiSourceImport(
+      entry.name,
+      Uint8Array.from(u8).buffer,
+      fields,
+      modelName
+    );
+    totalRows += sub.totalRows;
+    records.push(...sub.records);
+    for (const h of sub.matchedHeaders ?? []) headerSet.add(h);
+    errors.push(...sub.errors.map((e) => `[${entry.name}] ${e}`));
+    if (totalRows > MAX_ROWS) {
+      errors.push("Tổng số dòng dữ liệu trong tệp ZIP vượt quá 500 dòng.");
+      break;
+    }
+  }
+
+  return {
+    records,
+    errors,
+    totalRows,
+    matchedHeaders: Array.from(headerSet),
+  };
+}
+
+export async function parseClipboardImport(
+  rawText: string,
+  fields: readonly Field[],
+  modelName: string
+): Promise<ParsedImportResult> {
+  const trimmed = rawText.replace(/^\uFEFF/, "").trim();
+  if (!trimmed) {
+    return { records: [], errors: ["Nội dung dán vào đang trống."], totalRows: 0 };
+  }
+  try {
+    if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+      return await parseRowsMatrix(objectRows(JSON.parse(trimmed)), fields, modelName);
+    }
+    if (trimmed.startsWith("<")) {
+      return await parseRowsMatrix(xmlRows(trimmed), fields, modelName);
+    }
+    const rows = parseDelimited(trimmed, "txt");
+    if (rows.length < 2) {
+      throw new Error("Cần có hàng đầu tiên là tiêu đề cột tiếng Việt và ít nhất 1 dòng dữ liệu.");
+    }
+    return await parseRowsMatrix(rows, fields, modelName);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Không đọc được nội dung dán vào.";
+    return { records: [], errors: [message], totalRows: 0 };
+  }
+}
+
 export async function parseMultiSourceImport(
   fileName: string,
   bytes: ArrayBuffer,
@@ -270,12 +473,14 @@ export async function parseMultiSourceImport(
   modelName: string
 ): Promise<ParsedImportResult> {
   const ext = fileName.split(".").pop()?.toLowerCase() ?? "";
-  if (!["xlsx", "csv", "tsv", "txt", "json", "xml", "docx"].includes(ext)) {
-    let message = `Định dạng .${ext || "không rõ"} chưa hỗ trợ. Dùng XLSX, CSV, TSV, TXT, JSON, XML hoặc Word (.docx).`;
+  if (!["xlsx", "csv", "tsv", "txt", "json", "xml", "docx", "pdf", "zip"].includes(ext)) {
+    let message = `Định dạng .${ext || "không rõ"} chưa hỗ trợ. Dùng XLSX, DOCX, PDF, CSV, TSV, TXT, JSON, XML hoặc ZIP.`;
     if (ext === "xls") {
       message = "Tệp Excel .xls đời cũ chưa hỗ trợ trực tiếp. Hãy mở bằng Excel và lưu lại dưới dạng .xlsx rồi nhập lại.";
     } else if (ext === "doc") {
       message = "Tệp Word .doc đời cũ chưa hỗ trợ trực tiếp. Hãy mở bằng Microsoft Word (hoặc LibreOffice/Google Docs) và lưu lại dưới dạng .docx rồi nhập lại.";
+    } else if (["png", "jpg", "jpeg", "webp", "heic"].includes(ext)) {
+      message = "Với hình ảnh, hãy dùng tab 'Ảnh & OCR cục bộ' để trích xuất và kiểm tra bảng trước khi lưu (không gửi ảnh dân cư ra dịch vụ ngoài).";
     }
     return {
       records: [],
@@ -295,20 +500,36 @@ export async function parseMultiSourceImport(
       return { records: [], errors: [`Tệp Word không hợp lệ hoặc bị hỏng: ${message}`], totalRows: 0 };
     }
   }
+  if (ext === "pdf") {
+    try {
+      return await parsePdfDocument(bytes, fields, modelName);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Không thể đọc tệp PDF.";
+      return { records: [], errors: [message], totalRows: 0 };
+    }
+  }
+  if (ext === "zip") {
+    try {
+      return await parseZipArchive(bytes, fields, modelName);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Không thể giải nén tệp ZIP.";
+      return { records: [], errors: [`Tệp ZIP không hợp lệ hoặc bị hỏng: ${message}`], totalRows: 0 };
+    }
+  }
 
   try {
     const text = decodeText(bytes);
     if (ext === "json") {
-      return parseRows(objectRows(JSON.parse(text)), fields, modelName);
+      return parseRowsMatrix(objectRows(JSON.parse(text)), fields, modelName);
     }
     if (ext === "xml") {
-      return parseRows(xmlRows(text), fields, modelName);
+      return parseRowsMatrix(xmlRows(text), fields, modelName);
     }
     const rows = parseDelimited(text, ext);
     if (rows.length < 2) {
       throw new Error("Tệp không có hàng dữ liệu sau hàng tiêu đề.");
     }
-    return parseRows(rows, fields, modelName);
+    return parseRowsMatrix(rows, fields, modelName);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Không thể đọc tệp.";
     return { records: [], errors: [message], totalRows: 0 };

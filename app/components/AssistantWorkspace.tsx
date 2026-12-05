@@ -6,6 +6,8 @@ export type AggregateStats = {
   households: number;
   residents: number;
   military: number;
+  militaryLinked?: number;
+  militaryInAge?: number;
   youth: number;
   land: number;
   socialAccounts: number;
@@ -27,8 +29,13 @@ const TEMPLATES: TemplateItem[] = [
   },
   {
     id: "military",
-    label: "Rà soát quân sự",
-    prompt: "Lập bản nháp kế hoạch rà soát công dân trong độ tuổi nghĩa vụ quân sự.",
+    label: "Rà soát quân sự 8.0",
+    prompt: "Lập bản nháp kế hoạch rà soát nguồn công dân trong độ tuổi nghĩa vụ quân sự và liên thông hộ gia đình.",
+  },
+  {
+    id: "import-help",
+    label: "Hướng dẫn nhập đa nguồn",
+    prompt: "Hướng dẫn cách nhập dữ liệu từ Excel, Word .docx, PDF, ZIP, Clipboard và hoàn tác an toàn.",
   },
   {
     id: "youth",
@@ -51,26 +58,39 @@ function generateLocalDraft(prompt: string, stats: AggregateStats): string {
   const q = prompt.toLowerCase();
   const today = new Date().toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
-  if (q.includes("tra cứu") || q.includes("gia phả") || q.includes("tìm")) {
+  if (q.includes("nhập") || q.includes("word") || q.includes("excel") || q.includes("zip") || q.includes("ocr")) {
     return [
-      "HƯỚNG DẪN TRA CỨU THÔNG MINH · HÀ KHÊ AI 3.0",
-      "1. Tìm theo họ tên không dấu hoặc có dấu: ví dụ 'nguyen van an' hoặc 'An'.",
-      "2. Tìm theo ngày sinh chính xác: nhập định dạng dd/mm/yyyy, ví dụ '04/06/2001'.",
-      "3. Tìm theo mã hộ, xóm hoặc SĐT: ví dụ 'HK-TEST-001' hoặc 'Xóm 1'.",
-      "4. Tìm theo quan hệ gia đình đã liên kết: dùng dấu phẩy hoặc gạch ngang,",
-      "   ví dụ: 'tên Hoa – bố Thế – mẹ Định' hoặc 'chủ hộ An – tên Hoa'.",
+      "HƯỚNG DẪN NHẬP LIỆU ĐA NGUỒN · HÀ KHÊ AI 8.0",
+      "1. Định dạng tệp hỗ trợ: Excel (.xlsx), Word (.docx — hàng đầu bảng là tiêu đề cột tiếng Việt), PDF văn bản, CSV, TSV, TXT, JSON, XML và gói nén ZIP.",
+      "2. Tệp đời cũ: Word .doc cần lưu thành .docx; Excel .xls cần lưu thành .xlsx.",
+      "3. Dán nhanh từ Clipboard / Ảnh & OCR cục bộ: Mở tab tương ứng ngay trong khung Nhập dữ liệu (xử lý cục bộ, không gửi ảnh công dân ra dịch vụ ngoài).",
+      "4. Quy trình an toàn 4 bước: Kiểm tra dữ liệu (lọc trùng CSDL & báo lỗi dòng) → Chỉnh sửa trực tiếp trên bảng xem trước → Tích xác nhận & Lưu → Hoàn tác ngay nếu cần.",
     ].join("\n");
   }
 
-  if (q.includes("quân sự") || q.includes("tuyển quân")) {
+  if (q.includes("tra cứu") || q.includes("gia phả") || q.includes("tìm")) {
     return [
-      `DỰ THẢO KẾ HOẠCH RÀ SOÁT QUÂN SỰ (Ngày ${today})`,
-      `- Tổng hồ sơ đang theo dõi trên hệ thống: ${stats.military} hồ sơ.`,
+      "HƯỚNG DẪN TRA CỨU THÔNG MINH · HÀ KHÊ AI 8.0",
+      "1. Tìm theo họ tên không dấu hoặc có dấu: ví dụ 'nguyen van an' hoặc 'An'.",
+      "2. Tìm theo ngày sinh chính xác: nhập định dạng dd/mm/yyyy, ví dụ '04/06/2001'.",
+      "3. Tìm theo mã hộ, xóm hoặc SĐT: ví dụ 'HK-001' hoặc 'Xóm 1'.",
+      "4. Tìm theo quan hệ gia đình đã liên kết: dùng dấu phẩy hoặc gạch ngang,",
+      "   ví dụ: 'tên Hoa – bố Thế – mẹ Định' hoặc 'chủ hộ An – tên Hoa'.",
+      "5. Nhấn Ctrl+K (hoặc ⌘K) để mở Trung tâm ra lệnh nhanh & tìm kiếm bằng giọng nói.",
+    ].join("\n");
+  }
+
+  if (q.includes("quân sự") || q.includes("tuyển quân") || q.includes("nvqs")) {
+    return [
+      `DỰ THẢO KẾ HOẠCH RÀ SOÁT NGUỒN NVQS · SMART MILITARY 8.0 (Ngày ${today})`,
+      `- Tổng hồ sơ quân sự đang quản lý: ${stats.military} hồ sơ.`,
+      `- Trong độ tuổi NVQS (18–27 tuổi): ${stats.militaryInAge ?? 0} hồ sơ.`,
+      `- Đã liên thông với Hộ gia đình / Nhân khẩu: ${stats.militaryLinked ?? 0} hồ sơ.`,
       "- Nội dung thực hiện:",
-      "  1. Đối chiếu danh sách công dân trong độ tuổi từ phân hệ Quản lý quân sự.",
-      "  2. Kiểm tra chéo thông tin hộ gia đình liên quan trước khi tổng hợp.",
-      "  3. Xuất bảng Excel/Word để trình duyệt và lưu trữ văn bản.",
-      "Lưu ý: Trạng thái trên phần mềm chỉ là ghi chú quản lý, không thay thế kết luận pháp lý.",
+      "  1. Đối chiếu gợi ý công dân 17–27 tuổi từ phân hệ Hộ gia đình sang Smart Military 8.0.",
+      "  2. Phân loại theo diện: Nguồn tuyển quân, Sơ tuyển, Khám tuyển, Tạm hoãn, Dân quân tự vệ.",
+      "  3. Xuất bảng Excel (.xlsx) hoặc báo cáo Word (.docx) trình Ban CHQS xã và lưu hồ sơ.",
+      "Lưu ý pháp lý: AI & phần mềm chỉ hỗ trợ tổng hợp nghiệp vụ, KHÔNG tự kết luận điều kiện pháp lý hay quyết định kết quả tuyển quân.",
     ].join("\n");
   }
 
